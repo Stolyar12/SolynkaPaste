@@ -1,0 +1,2157 @@
+--[[
+    Celestial Ultimate v32.0 — CODY MOD
+    ===================================
+    Модульная сборка с защитой от падений
+    Все модули в pcall — если один упадёт, остальные работают
+]]
+
+-- ============ LOADER ============
+local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
+local okLib, Library = pcall(function() return loadstring(game:HttpGet(repo.."Library.lua"))() end)
+if not okLib or not Library then 
+    warn("[Celestial] Obsidian Library fail — проверь HttpGet")
+    return 
+end
+
+pcall(function()
+    ThemeManager = loadstring(game:HttpGet(repo.."addons/ThemeManager.lua"))()
+    SaveManager = loadstring(game:HttpGet(repo.."addons/SaveManager.lua"))()
+end)
+
+local Options = Library.Options
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local RS = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+
+local function log(msg) print("[Celestial] "..tostring(msg)) end
+log("=== Loading v32.0 ===")
+
+-- ============ CONFIG ============
+local C = {
+    -- Visual
+    HL_Enabled=false, HL_Pulse=false, HL_PulseSpeed=2,
+    HL_M=true, HL_S=true, HL_I=true, HL_H=true,
+    HL_MCol=Color3.fromRGB(255,0,0), HL_SCol=Color3.fromRGB(0,100,255),
+    HL_ICol=Color3.fromRGB(0,255,100), HL_HCol=Color3.fromRGB(255,215,0),
+    HL_Fill=0.5, HL_Outline=0,
+
+    Box_Enabled=false, Box_Thickness=1,
+
+    Tr_Enabled=false, Tr_Origin="Bottom", Tr_Thick=1.5,
+    Tr_MCol=Color3.fromRGB(255,0,0), Tr_SCol=Color3.fromRGB(0,100,255),
+    Tr_ICol=Color3.fromRGB(0,255,100), Tr_HCol=Color3.fromRGB(255,215,0),
+
+    Name_Enabled=false,
+    HP_Enabled=false,
+    Dist_Enabled=false,
+    Weapon_ESP=false,
+
+    Lighting_Brightness=false, Lighting_BrightnessV=2,
+    Lighting_FullBright=false,
+    Lighting_Time=false, Lighting_TimeV=14,
+    Lighting_RemoveFog=false,
+    Lighting_Fog=false, Lighting_FogS=0, Lighting_FogE=500, Lighting_FogC=Color3.fromRGB(200,200,200),
+    Lighting_Ambient=false, Lighting_AmbientC=Color3.fromRGB(80,80,80),
+    Lighting_Outdoor=false, Lighting_OutdoorC=Color3.fromRGB(80,80,80),
+    Lighting_Shadows=false,
+
+    Atm_Enabled=false, Atm_Density=0.35, Atm_Offset=0, Atm_Haze=1, Atm_Glare=0,
+    Atm_Color=Color3.fromRGB(199,212,255), Atm_Decay=Color3.fromRGB(106,112,125),
+
+    Bloom_Enabled=false, Bloom_I=1, Bloom_S=24, Bloom_T=1,
+    CC_Enabled=false, CC_B=0, CC_C=0, CC_S=0, CC_Tint=Color3.fromRGB(255,255,255),
+    SunRays_Enabled=false, SunRays_I=0.1, SunRays_Spread=1,
+    DoF_Enabled=false, DoF_Far=0.1, DoF_Near=0.1, DoF_Focus=50,
+    Blur_Enabled=false, Blur_Size=24,
+
+    Skybox_Enabled=false, Skybox_Sel="HD",
+
+    FOV_Enabled=false, FOV_Value=70,
+    Stretch_Enabled=false, Stretch_Factor=0.75,
+
+    Fire=false, Smoke=false, Sparkles=false,
+    Headless=false, Korblox=false,
+    CharSize_Enabled=false, CharSize_Value=1,
+    SpinBot_Enabled=false, SpinBot_Speed=50,
+
+    -- Combat
+    SharedFOV=200,
+    SA_Enabled=false, SA_Pred=0.15, SA_HitChance=100, SA_WallCheck=false,
+    AB_Enabled=false, AB_Smooth=0.2, AB_ShowFOV=true, AB_Prediction=true, AB_WallCheck=false,
+    AimAssist_Enabled=false, AimAssist_Strength=0.3,
+    BH_Enabled=false, BH_Cooldown=0.15, BH_Prediction=0.15, BH_WallCheck=false,
+    KA_Enabled=false, KA_Mode="Crosshair", KA_Pred=0.15,
+    MK_Enabled=false, MK_Interval=0.15,
+    ADK_Enabled=false, ADK_Range=22,
+    AutoDodgeMurderer=false,
+    AntiSit=false, AntiStun=false,
+
+    Hitbox_Enabled=false, Hitbox_Size=5,
+    Hitbox_M=true, Hitbox_S=true, Hitbox_I=false, Hitbox_H=true,
+
+    -- Fling
+    Fling_Target="None",
+    Fling_AutoMurderer=false, Fling_AutoSheriff=false,
+    Fling_Duration=3, Fling_Cooldown=3,
+    Fling_Radius=8, Fling_Speed=9e7, Fling_JumpCount=7,
+    Fling_SpeedJitterMin=0.80, Fling_SpeedJitterMax=1.20,
+    Fling_Mode="PingPong",
+    Fling_Teleport=true, Fling_FireTouch=true,
+    Fling_RestoreSelf=true, Fling_Trail=true,
+    Fling_TrailColor=Color3.fromRGB(255,50,50),
+
+    -- Kill All
+    KillAll_Delay=0.05,
+    KillAll_Distance=1e30,
+    KillAll_Method="Teleport",
+    KillAll_Freeze=true, KillAll_UseTouch=true, KillAll_Restore=false,
+
+    -- Anti
+    AntiFling=false, AntiVoid=false,
+    AntiKick=false, AntiTeleport=false,
+
+    -- Movement
+    SpeedHack_Enabled=false, SpeedHack_Value=50,
+    JumpPower_Enabled=false, JumpPower_Value=100,
+    SpeedGlitch_Enabled=false, SpeedGlitch_Speed=60,
+    Fly_Enabled=false, Fly_Speed=50, Fly_Noclip=false,
+    InfiniteJump_Enabled=false,
+    NoclipEnabled=false, InvisEnabled=false,
+
+    -- Auto
+    AutoGrab_Enabled=false, AutoGrab_Interval=100,
+    AutoFarmCoins=false, AutoFarmSpeed=35,
+    AutoEmoteSpam=false,
+    RoleChatAlerts=false,
+
+    -- Misc
+    FPS_Unlock=false,
+    LowGraphics=false,
+    RemoveCamShake=false,
+    CustomCrosshair=false, CrosshairColor=Color3.fromRGB(0,255,0),
+
+    -- Weapons
+    W_SkinKnife="Default", W_SkinGun="Default",
+    W_AutoCloneMurder=false, W_AutoCloneSheriff=false,
+
+    -- Mobile
+    MobileTapShoot=false,
+}
+
+-- ============ STATE ============
+local inRound = false
+local roles = {}
+local LOBBY_Y = 400
+local ORIGINAL_FPDH = Workspace.FallenPartsDestroyHeight
+if type(ORIGINAL_FPDH) ~= "number" then ORIGINAL_FPDH = -500 end
+local ORIG = {
+    Brightness = Lighting.Brightness,
+    ClockTime = Lighting.ClockTime,
+    FogEnd = Lighting.FogEnd,
+    FogStart = Lighting.FogStart,
+    FogColor = Lighting.FogColor,
+    Ambient = Lighting.Ambient,
+    OutdoorAmbient = Lighting.OutdoorAmbient,
+    GlobalShadows = Lighting.GlobalShadows,
+}
+
+-- ============ HELPERS ============
+local function isAlive(p)
+    p = p or LocalPlayer
+    local ch = p.Character
+    if not ch then return false end
+    local h = ch:FindFirstChildOfClass("Humanoid")
+    return h and h.Health > 0
+end
+
+local function hasTool(p, names)
+    local ch = p.Character
+    if ch then for _, n in ipairs(names) do if ch:FindFirstChild(n) then return true end end end
+    local bp = p:FindFirstChild("Backpack")
+    if bp then for _, n in ipairs(names) do if bp:FindFirstChild(n) then return true end end end
+    return false
+end
+local function hasGun(p) return hasTool(p, {"Gun","Revolver"}) end
+local function hasKnife(p) return hasTool(p, {"Knife"}) end
+
+local function isInLobby()
+    local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return true end
+    return hrp.Position.Y > LOBBY_Y
+end
+
+local function getRole(p)
+    if roles[p] then return roles[p] end
+    if hasKnife(p) then return "Murderer" end
+    if hasGun(p) then return "Sheriff" end
+    return "Innocent"
+end
+
+local function getMurderer()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and isAlive(p) and getRole(p) == "Murderer" then return p end
+    end
+end
+local function getSheriff()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and isAlive(p) and (getRole(p) == "Sheriff" or getRole(p) == "Hero") then return p end
+    end
+end
+local function colorFor(p, prefix)
+    local r = getRole(p)
+    if r=="Murderer" then return C[prefix.."_MCol"] end
+    if r=="Sheriff"  then return C[prefix.."_SCol"] end
+    if r=="Hero"     then return C[prefix.."_HCol"] end
+    return C[prefix.."_ICol"]
+end
+local function canShowESP(p)
+    if not inRound then return false end
+    if isInLobby() then return false end
+    local ch = p.Character
+    if not ch then return false end
+    local hrp = ch:FindFirstChild("HumanoidRootPart")
+    if not hrp then return false end
+    if hrp.Position.Y > LOBBY_Y then return false end
+    return true
+end
+
+-- ============ MODULE 1: ROLES ============
+pcall(function()
+    local Remotes = RS:WaitForChild("Remotes", 20)
+    local Gameplay = Remotes and Remotes:WaitForChild("Gameplay", 20)
+    local GetData = Gameplay and Gameplay:WaitForChild("GetCurrentPlayerData", 5)
+    local PDC = Gameplay and Gameplay:WaitForChild("PlayerDataChanged", 5)
+    local RoundPart = Workspace:WaitForChild("RoundTimerPart", 10)
+    
+    local function applyServerData(data)
+        if type(data) ~= "table" then return end
+        local nr = {}
+        for name, info in pairs(data) do
+            if type(info) == "table" and info.Role then
+                local plr = Players:FindFirstChild(name)
+                if plr then nr[plr] = tostring(info.Role) end
+            end
+        end
+        if next(nr) then roles = nr; inRound = true end
+    end
+    
+    if PDC then PDC.OnClientEvent:Connect(applyServerData) end
+    if RoundPart then
+        RoundPart:GetAttributeChangedSignal("Time"):Connect(function()
+            local t = RoundPart:GetAttribute("Time") or 0
+            if t <= 0 then inRound = false; roles = {} else inRound = true end
+        end)
+    end
+    task.spawn(function()
+        while true do
+            task.wait(0.5)
+            if GetData then
+                local ok, data = pcall(function() return GetData:InvokeServer() end)
+                if ok then applyServerData(data) end
+            end
+        end
+    end)
+    log("Module ROLES loaded")
+end)
+
+-- ============ MODULE 2: HIGHLIGHT ============
+pcall(function()
+    local pulseClock = 0
+    RunService.RenderStepped:Connect(function(dt)
+        if C.HL_Pulse and C.HL_Enabled then pulseClock = pulseClock + dt * C.HL_PulseSpeed end
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character then
+                local ch = p.Character
+                local h = ch:FindFirstChild("CelestialHL")
+                if C.HL_Enabled and isAlive(p) and canShowESP(p) then
+                    local r = getRole(p)
+                    local allow = (r=="Murderer" and C.HL_M) or (r=="Sheriff" and C.HL_S) or (r=="Hero" and C.HL_H) or (r=="Innocent" and C.HL_I)
+                    if allow then
+                        if not h then
+                            h = Instance.new("Highlight")
+                            h.Name = "CelestialHL"
+                            h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                            h.Adornee = ch
+                            h.Parent = ch
+                        end
+                        local c = colorFor(p,"HL")
+                        local fill = C.HL_Fill
+                        if C.HL_Pulse then
+                            fill = math.clamp(0.3 + math.sin(pulseClock * math.pi * 2) * 0.4, 0, 1)
+                        end
+                        h.FillColor = c; h.OutlineColor = c
+                        h.FillTransparency = fill
+                        h.OutlineTransparency = C.HL_Outline
+                    elseif h then h:Destroy() end
+                elseif h then h:Destroy() end
+            end
+        end
+    end)
+    log("Module HIGHLIGHT loaded")
+end)
+
+-- ============ MODULE 3: BOX ============
+pcall(function()
+    RunService.RenderStepped:Connect(function()
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character then
+                local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    local b = hrp:FindFirstChild("CelestialBox")
+                    if C.Box_Enabled and isAlive(p) and canShowESP(p) then
+                        if not b then
+                            b = Instance.new("SelectionBox")
+                            b.Name = "CelestialBox"; b.Adornee = hrp; b.Parent = hrp
+                        end
+                        b.LineThickness = C.Box_Thickness * 0.05
+                        b.Color3 = colorFor(p,"Box")
+                    elseif b then b:Destroy() end
+                end
+            end
+        end
+    end)
+    log("Module BOX loaded")
+end)
+
+-- ============ MODULE 4: TRACERS ============
+pcall(function()
+    local tracers = {}
+    RunService.RenderStepped:Connect(function()
+        if not C.Tr_Enabled then
+            for _, l in pairs(tracers) do pcall(function() l:Remove() end) end
+            tracers = {}
+            return
+        end
+        local vp = Camera.ViewportSize
+        local origin
+        if C.Tr_Origin=="Center" then origin=Vector2.new(vp.X/2, vp.Y/2)
+        elseif C.Tr_Origin=="Top" then origin=Vector2.new(vp.X/2, 0)
+        else origin=Vector2.new(vp.X/2, vp.Y) end
+        local seen = {}
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character and isAlive(p) and canShowESP(p) then
+                local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    seen[p] = true
+                    local sp, on = Camera:WorldToViewportPoint(hrp.Position)
+                    local line = tracers[p]
+                    if not line then
+                        line = Drawing.new("Line"); line.Transparency = 1; line.Visible = false
+                        tracers[p] = line
+                    end
+                    if on and sp.Z > 0 then
+                        line.From = origin
+                        line.To = Vector2.new(sp.X, sp.Y)
+                        line.Color = colorFor(p,"Tr")
+                        line.Thickness = C.Tr_Thick
+                        line.Visible = true
+                    else line.Visible = false end
+                end
+            end
+        end
+        for p, l in pairs(tracers) do
+            if not seen[p] then pcall(function() l:Remove() end); tracers[p] = nil end
+        end
+    end)
+    log("Module TRACERS loaded")
+end)
+
+-- ============ MODULE 5: NAME / HP / DIST ESP ============
+pcall(function()
+    task.spawn(function()
+        while true do
+            task.wait(0.2)
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character then
+                    local head = p.Character:FindFirstChild("Head")
+                    local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+                    if head and hrp then
+                        local bb = head:FindFirstChild("CelestialInfo")
+                        local show = (C.Name_Enabled or C.HP_Enabled or C.Dist_Enabled) and isAlive(p) and canShowESP(p)
+                        if show then
+                            if not bb then
+                                bb = Instance.new("BillboardGui")
+                                bb.Name = "CelestialInfo"
+                                bb.Size = UDim2.new(0, 200, 0, 60)
+                                bb.StudsOffset = Vector3.new(0, 3, 0)
+                                bb.AlwaysOnTop = true
+                                bb.Adornee = head
+                                bb.Parent = head
+                                
+                                local nameL = Instance.new("TextLabel")
+                                nameL.Name = "NameL"
+                                nameL.Size = UDim2.new(1,0,0,20)
+                                nameL.Position = UDim2.new(0,0,0,0)
+                                nameL.BackgroundTransparency = 1
+                                nameL.Font = Enum.Font.GothamBold
+                                nameL.TextSize = 14
+                                nameL.TextStrokeTransparency = 0.3
+                                nameL.Parent = bb
+                                
+                                local hpL = Instance.new("TextLabel")
+                                hpL.Name = "HpL"
+                                hpL.Size = UDim2.new(1,0,0,18)
+                                hpL.Position = UDim2.new(0,0,0,20)
+                                hpL.BackgroundTransparency = 1
+                                hpL.Font = Enum.Font.GothamBold
+                                hpL.TextSize = 12
+                                hpL.TextStrokeTransparency = 0.3
+                                hpL.Parent = bb
+                                
+                                local distL = Instance.new("TextLabel")
+                                distL.Name = "DistL"
+                                distL.Size = UDim2.new(1,0,0,18)
+                                distL.Position = UDim2.new(0,0,0,38)
+                                distL.BackgroundTransparency = 1
+                                distL.Font = Enum.Font.GothamBold
+                                distL.TextSize = 12
+                                distL.TextStrokeTransparency = 0.3
+                                distL.Parent = bb
+                            end
+                            local nameL = bb:FindFirstChild("NameL")
+                            local hpL = bb:FindFirstChild("HpL")
+                            local distL = bb:FindFirstChild("DistL")
+                            local color = colorFor(p,"HL")
+                            if nameL then
+                                nameL.Text = p.DisplayName or p.Name
+                                nameL.TextColor3 = color
+                                nameL.Visible = C.Name_Enabled
+                            end
+                            if hpL then
+                                local hum = p.Character:FindFirstChildOfClass("Humanoid")
+                                if hum then
+                                    hpL.Text = "HP: "..math.floor(hum.Health).."/"..math.floor(hum.MaxHealth)
+                                    hpL.TextColor3 = color
+                                end
+                                hpL.Visible = C.HP_Enabled
+                            end
+                            if distL then
+                                local myHrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                                if myHrp then
+                                    distL.Text = math.floor((hrp.Position - myHrp.Position).Magnitude).."m"
+                                end
+                                distL.TextColor3 = color
+                                distL.Visible = C.Dist_Enabled
+                            end
+                        elseif bb then
+                            bb:Destroy()
+                        end
+                    end
+                end
+            end
+        end
+    end)
+    log("Module INFO ESP loaded")
+end)
+
+-- ============ MODULE 6: LIGHTING ============
+pcall(function()
+    RunService.Heartbeat:Connect(function()
+        if C.Lighting_Brightness then Lighting.Brightness = C.Lighting_BrightnessV end
+        if C.Lighting_FullBright then
+            Lighting.Brightness = 3
+            Lighting.GlobalShadows = false
+            Lighting.OutdoorAmbient = Color3.new(1,1,1)
+            Lighting.ExposureCompensation = 0.3
+        end
+        if C.Lighting_Time then Lighting.ClockTime = C.Lighting_TimeV end
+        if C.Lighting_RemoveFog then Lighting.FogEnd = 9e9 end
+        if C.Lighting_Fog and not C.Lighting_RemoveFog then
+            Lighting.FogStart = C.Lighting_FogS
+            Lighting.FogEnd = C.Lighting_FogE
+            Lighting.FogColor = C.Lighting_FogC
+        end
+        if C.Lighting_Ambient then Lighting.Ambient = C.Lighting_AmbientC end
+        if C.Lighting_Outdoor then Lighting.OutdoorAmbient = C.Lighting_OutdoorC end
+        if C.Lighting_Shadows then Lighting.GlobalShadows = false end
+    end)
+    log("Module LIGHTING loaded")
+end)
+
+-- ============ MODULE 7: ATMOSPHERE ============
+pcall(function()
+    local Atm = nil
+    task.spawn(function()
+        while true do
+            task.wait(0.3)
+            if C.Atm_Enabled then
+                if not Atm or not Atm.Parent then
+                    Atm = Instance.new("Atmosphere")
+                    Atm.Name = "CelestialAtm"
+                    Atm.Parent = Lighting
+                end
+                pcall(function()
+                    Atm.Density = C.Atm_Density
+                    Atm.Offset = C.Atm_Offset
+                    Atm.Haze = C.Atm_Haze
+                    Atm.Glare = C.Atm_Glare
+                    Atm.Color = C.Atm_Color
+                    Atm.Decay = C.Atm_Decay
+                end)
+            elseif Atm then
+                Atm:Destroy() Atm = nil
+            end
+        end
+    end)
+    log("Module ATMOSPHERE loaded")
+end)
+
+-- ============ MODULE 8: EFFECTS ============
+pcall(function()
+    local FX = {}
+    task.spawn(function()
+        while true do
+            task.wait(0.3)
+            -- Bloom
+            if C.Bloom_Enabled then
+                if not FX.Bloom or not FX.Bloom.Parent then
+                    FX.Bloom = Instance.new("BloomEffect")
+                    FX.Bloom.Name = "CelestialBloom"
+                    FX.Bloom.Parent = Lighting
+                end
+                FX.Bloom.Intensity = C.Bloom_I
+                FX.Bloom.Size = C.Bloom_S
+                FX.Bloom.Threshold = C.Bloom_T
+            elseif FX.Bloom then FX.Bloom:Destroy() FX.Bloom = nil end
+            -- CC
+            if C.CC_Enabled then
+                if not FX.CC or not FX.CC.Parent then
+                    FX.CC = Instance.new("ColorCorrectionEffect")
+                    FX.CC.Name = "CelestialCC"
+                    FX.CC.Parent = Lighting
+                end
+                FX.CC.Brightness = C.CC_B
+                FX.CC.Contrast = C.CC_C
+                FX.CC.Saturation = C.CC_S
+                FX.CC.TintColor = C.CC_Tint
+            elseif FX.CC then FX.CC:Destroy() FX.CC = nil end
+            -- SunRays
+            if C.SunRays_Enabled then
+                if not FX.SunRays or not FX.SunRays.Parent then
+                    FX.SunRays = Instance.new("SunRaysEffect")
+                    FX.SunRays.Name = "CelestialSunRays"
+                    FX.SunRays.Parent = Lighting
+                end
+                FX.SunRays.Intensity = C.SunRays_I
+                FX.SunRays.Spread = C.SunRays_Spread
+            elseif FX.SunRays then FX.SunRays:Destroy() FX.SunRays = nil end
+            -- DoF
+            if C.DoF_Enabled then
+                if not FX.DoF or not FX.DoF.Parent then
+                    FX.DoF = Instance.new("DepthOfFieldEffect")
+                    FX.DoF.Name = "CelestialDoF"
+                    FX.DoF.Parent = Lighting
+                end
+                FX.DoF.FarIntensity = C.DoF_Far
+                FX.DoF.NearIntensity = C.DoF_Near
+                FX.DoF.FocusDistance = C.DoF_Focus
+            elseif FX.DoF then FX.DoF:Destroy() FX.DoF = nil end
+            -- Blur
+            if C.Blur_Enabled then
+                if not FX.Blur or not FX.Blur.Parent then
+                    FX.Blur = Instance.new("BlurEffect")
+                    FX.Blur.Name = "CelestialBlur"
+                    FX.Blur.Parent = Lighting
+                end
+                FX.Blur.Size = C.Blur_Size
+            elseif FX.Blur then FX.Blur:Destroy() FX.Blur = nil end
+        end
+    end)
+    log("Module EFFECTS loaded")
+end)
+
+-- ============ MODULE 9: SKYBOX ============
+pcall(function()
+    local SKYBOXES = {
+        ["HD"] = {Bk="http://www.roblox.com/asset/?id=16553658937",Dn="http://www.roblox.com/asset/?id=16553660713",Ft="http://www.roblox.com/asset/?id=16553662144",Lf="http://www.roblox.com/asset/?id=16553664042",Rt="http://www.roblox.com/asset/?id=16553665766",Up="http://www.roblox.com/asset/?id=16553667750"},
+        ["Snow"] = {Bk="http://www.roblox.com/asset/?id=155657655",Dn="http://www.roblox.com/asset/?id=155674246",Ft="http://www.roblox.com/asset/?id=155657609",Lf="http://www.roblox.com/asset/?id=155657671",Rt="http://www.roblox.com/asset/?id=155657619",Up="http://www.roblox.com/asset/?id=155674931"},
+        ["BlueSpace"] = {Bk="rbxassetid://15536110634",Dn="rbxassetid://15536112543",Ft="rbxassetid://15536116141",Lf="rbxassetid://15536114370",Rt="rbxassetid://15536118762",Up="rbxassetid://15536117282"},
+        ["Realistic"] = {Bk="rbxassetid://653719502",Dn="rbxassetid://653718790",Ft="rbxassetid://653719067",Lf="rbxassetid://653719190",Rt="rbxassetid://653718931",Up="rbxassetid://653719321"},
+        ["Stormy"] = {Bk="http://www.roblox.com/asset/?id=18703245834",Dn="http://www.roblox.com/asset/?id=18703243349",Ft="http://www.roblox.com/asset/?id=18703240532",Lf="http://www.roblox.com/asset/?id=18703237556",Rt="http://www.roblox.com/asset/?id=18703235430",Up="http://www.roblox.com/asset/?id=18703232671"},
+        ["Pink"] = {Bk="rbxassetid://12216109205",Dn="rbxassetid://12216109875",Ft="rbxassetid://12216109489",Lf="rbxassetid://12216110170",Rt="rbxassetid://12216110471",Up="rbxassetid://12216108877"},
+        ["Sunset"] = {Bk="rbxassetid://600830446",Dn="rbxassetid://600831635",Ft="rbxassetid://600832720",Lf="rbxassetid://600886090",Rt="rbxassetid://600833862",Up="rbxassetid://600835177"},
+        ["Arctic"] = {Bk="http://www.roblox.com/asset/?id=225469390",Dn="http://www.roblox.com/asset/?id=225469395",Ft="http://www.roblox.com/asset/?id=225469403",Lf="http://www.roblox.com/asset/?id=225469450",Rt="http://www.roblox.com/asset/?id=225469471",Up="http://www.roblox.com/asset/?id=225469481"},
+        ["Space"] = {Bk="http://www.roblox.com/asset/?id=166509999",Dn="http://www.roblox.com/asset/?id=166510057",Ft="http://www.roblox.com/asset/?id=166510116",Lf="http://www.roblox.com/asset/?id=166510092",Rt="http://www.roblox.com/asset/?id=166510131",Up="http://www.roblox.com/asset/?id=166510114"},
+        ["RedNight"] = {Bk="http://www.roblox.com/asset/?id=401664839",Dn="http://www.roblox.com/asset/?id=401664862",Ft="http://www.roblox.com/asset/?id=401664960",Lf="http://www.roblox.com/asset/?id=401664881",Rt="http://www.roblox.com/asset/?id=401664901",Up="http://www.roblox.com/asset/?id=401664936"},
+        ["DeepSpace"] = {Bk="http://www.roblox.com/asset/?id=149397692",Dn="http://www.roblox.com/asset/?id=149397686",Ft="http://www.roblox.com/asset/?id=149397697",Lf="http://www.roblox.com/asset/?id=149397684",Rt="http://www.roblox.com/asset/?id=149397688",Up="http://www.roblox.com/asset/?id=149397702"},
+        ["PinkSkies"] = {Bk="http://www.roblox.com/asset/?id=151165214",Dn="http://www.roblox.com/asset/?id=151165197",Ft="http://www.roblox.com/asset/?id=151165224",Lf="http://www.roblox.com/asset/?id=151165191",Rt="http://www.roblox.com/asset/?id=151165206",Up="http://www.roblox.com/asset/?id=151165227"},
+        ["PurpleSunset"] = {Bk="rbxassetid://264908339",Dn="rbxassetid://264907909",Ft="rbxassetid://264909420",Lf="rbxassetid://264909758",Rt="rbxassetid://264908886",Up="rbxassetid://264907379"},
+        ["BlueNight"] = {Bk="http://www.roblox.com/asset/?id=12064107",Dn="http://www.roblox.com/asset/?id=12064152",Ft="http://www.roblox.com/asset/?id=12064121",Lf="http://www.roblox.com/asset/?id=12063984",Rt="http://www.roblox.com/asset/?id=12064115",Up="http://www.roblox.com/asset/?id=12064131"},
+        ["Blossom"] = {Bk="http://www.roblox.com/asset/?id=271042516",Dn="http://www.roblox.com/asset/?id=271077243",Ft="http://www.roblox.com/asset/?id=271042556",Lf="http://www.roblox.com/asset/?id=271042310",Rt="http://www.roblox.com/asset/?id=271042467",Up="http://www.roblox.com/asset/?id=271077958"},
+        ["Galaxy"] = {Bk="rbxassetid://15983968922",Dn="rbxassetid://15983966825",Ft="rbxassetid://15983965025",Lf="rbxassetid://15983967420",Rt="rbxassetid://15983966246",Up="rbxassetid://15983964246"},
+        ["Minecraft"] = {Bk="rbxassetid://8735166756",Dn="http://www.roblox.com/asset/?id=8735166707",Ft="http://www.roblox.com/asset/?id=8735231668",Lf="http://www.roblox.com/asset/?id=8735166755",Rt="http://www.roblox.com/asset/?id=8735166751",Up="http://www.roblox.com/asset/?id=8735166729"},
+        ["CloudyRain"] = {Bk="http://www.roblox.com/asset/?id=4498828382",Dn="http://www.roblox.com/asset/?id=4498828812",Ft="http://www.roblox.com/asset/?id=4498829917",Lf="http://www.roblox.com/asset/?id=4498830911",Rt="http://www.roblox.com/asset/?id=4498830417",Up="http://www.roblox.com/asset/?id=4498831746"},
+    }
+    
+    task.spawn(function()
+        while true do
+            task.wait(0.5)
+            if C.Skybox_Enabled then
+                local data = SKYBOXES[C.Skybox_Sel]
+                if data then
+                    local sky = Lighting:FindFirstChild("CelestialSky") or Instance.new("Sky")
+                    sky.Name = "CelestialSky"
+                    sky.SkyboxBk = data.Bk
+                    sky.SkyboxDn = data.Dn
+                    sky.SkyboxFt = data.Ft
+                    sky.SkyboxLf = data.Lf
+                    sky.SkyboxRt = data.Rt
+                    sky.SkyboxUp = data.Up
+                    sky.Parent = Lighting
+                end
+            else
+                local s = Lighting:FindFirstChild("CelestialSky")
+                if s then s:Destroy() end
+            end
+        end
+    end)
+    _G.CelestialSkyboxes = SKYBOXES
+    log("Module SKYBOX loaded")
+end)
+
+-- ============ MODULE 10: CHARACTER EFFECTS ============
+pcall(function()
+    task.spawn(function()
+        while true do
+            task.wait(0.3)
+            local ch = LocalPlayer.Character
+            if ch then
+                local hrp = ch:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    if C.Fire then
+                        if not hrp:FindFirstChild("CelestialFire") then
+                            local f = Instance.new("Fire")
+                            f.Name = "CelestialFire"
+                            f.Parent = hrp
+                        end
+                    else
+                        local f = hrp:FindFirstChild("CelestialFire")
+                        if f then f:Destroy() end
+                    end
+                    if C.Smoke then
+                        if not hrp:FindFirstChild("CelestialSmoke") then
+                            local s = Instance.new("Smoke")
+                            s.Name = "CelestialSmoke"
+                            s.Parent = hrp
+                        end
+                    else
+                        local s = hrp:FindFirstChild("CelestialSmoke")
+                        if s then s:Destroy() end
+                    end
+                    if C.Sparkles then
+                        if not hrp:FindFirstChild("CelestialSparkles") then
+                            local s = Instance.new("Sparkles")
+                            s.Name = "CelestialSparkles"
+                            s.Parent = hrp
+                        end
+                    else
+                        local s = hrp:FindFirstChild("CelestialSparkles")
+                        if s then s:Destroy() end
+                    end
+                end
+                local head = ch:FindFirstChild("Head")
+                if head then
+                    head.Transparency = C.Headless and 1 or 0
+                    local hm = head:FindFirstChild("Mesh") or head:FindFirstChild("SpecialMesh")
+                end
+                local rl = ch:FindFirstChild("RightUpperLeg") or ch:FindFirstChild("Right Leg")
+                if rl then rl.Transparency = C.Korblox and 1 or 0 end
+            end
+        end
+    end)
+    log("Module CHARACTER FX loaded")
+end)
+
+-- ============ MODULE 11: FOV / STRETCH ============
+pcall(function()
+    local stretchConn = nil
+    RunService.RenderStepped:Connect(function()
+        if C.FOV_Enabled then Camera.FieldOfView = C.FOV_Value end
+    end)
+    local function applyStretch(state)
+        if not state then
+            if stretchConn then stretchConn:Disconnect() stretchConn = nil end
+            return
+        end
+        if stretchConn then return end
+        stretchConn = RunService.RenderStepped:Connect(function()
+            Camera.CFrame = Camera.CFrame * CFrame.new(0,0,0,1,0,0,0,C.Stretch_Factor,0,0,0,1)
+        end)
+    end
+    _G.ApplyStretch = applyStretch
+    log("Module FOV/STRETCH loaded")
+end)
+
+-- ============ MODULE 12: TARGET LOGIC ============
+local function getTargetRole()
+    local myRole = getRole(LocalPlayer)
+    if myRole == "Murderer" then return {"Sheriff", "Hero", "Innocent"}
+    elseif myRole == "Sheriff" or myRole == "Hero" then return {"Murderer"}
+    else
+        if hasGun(LocalPlayer) then return {"Murderer"} end
+        return {}
+    end
+end
+
+local function hasWallBetween(fromPos, targetChar)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { LocalPlayer.Character }
+    local part = targetChar:FindFirstChild("HumanoidRootPart")
+    if not part then return true end
+    local res = Workspace:Raycast(fromPos, part.Position - fromPos, params)
+    if not res then return false end
+    return not res.Instance:IsDescendantOf(targetChar)
+end
+
+local function isVisible(targetChar, useWallCheck)
+    if not useWallCheck then return true end
+    return not hasWallBetween(Camera.CFrame.Position, targetChar)
+end
+
+local function predictPosition(part, predictionTime)
+    if not part then return nil end
+    local vel = part.AssemblyLinearVelocity or Vector3.new()
+    return part.Position + vel * predictionTime
+end
+
+local function getTarget(fov, partName, maxDist, wallCheck, priority, usePrediction, predVal)
+    local best, bestScore = nil, math.huge
+    local vp = Camera.ViewportSize
+    local center = Vector2.new(vp.X/2, vp.Y/2)
+    local targetRoles = getTargetRole()
+    if #targetRoles == 0 then return nil end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and isAlive(p) and canShowESP(p) then
+            local r = getRole(p)
+            local isTarget = false
+            for _, tr in ipairs(targetRoles) do if r == tr then isTarget = true; break end end
+            if isTarget then
+                local ch = p.Character
+                local t = ch:FindFirstChild(partName) or ch:FindFirstChild("HumanoidRootPart")
+                if t then
+                    local targetPos = t.Position
+                    if usePrediction then targetPos = predictPosition(t, predVal) or targetPos end
+                    local dist = (targetPos - Camera.CFrame.Position).Magnitude
+                    if dist <= maxDist then
+                        local sp, on = Camera:WorldToViewportPoint(targetPos)
+                        if on and sp.Z > 0 then
+                            local fovD = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+                            if fovD <= fov then
+                                if isVisible(ch, wallCheck) then
+                                    local score = fovD
+                                    if score < bestScore then bestScore = score; best = p end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
+-- ============ MODULE 13: FOV CIRCLE ============
+pcall(function()
+    local fovCircle = Drawing.new("Circle")
+    fovCircle.Thickness=1.5; fovCircle.NumSides=64; fovCircle.Filled=false
+    fovCircle.Color=Color3.fromRGB(0,200,255); fovCircle.Visible=false
+    RunService.RenderStepped:Connect(function()
+        local show = (C.AB_Enabled and C.AB_ShowFOV) or C.SA_Enabled or C.BH_Enabled or C.AimAssist_Enabled
+        fovCircle.Visible = show
+        fovCircle.Radius = C.SharedFOV
+        local vp = Camera.ViewportSize
+        fovCircle.Position = Vector2.new(vp.X/2, vp.Y/2)
+    end)
+    log("Module FOV CIRCLE loaded")
+end)
+
+-- ============ MODULE 14: AIMBOT ============
+pcall(function()
+    RunService.RenderStepped:Connect(function(dt)
+        if not C.AB_Enabled then return end
+        if not canShowESP(LocalPlayer) then return end
+        local tgt = getTarget(C.SharedFOV, "Head", 3000, C.AB_WallCheck, "FOV", C.AB_Prediction, 0.15)
+        if tgt then
+            local part = tgt.Character:FindFirstChild("Head") or tgt.Character:FindFirstChild("HumanoidRootPart")
+            if part then
+                local goalPos = part.Position
+                if C.AB_Prediction then goalPos = predictPosition(part, 0.15) or goalPos end
+                local goal = CFrame.new(Camera.CFrame.Position, goalPos)
+                local a = math.clamp(C.AB_Smooth*dt*30, 0, 1)
+                Camera.CFrame = Camera.CFrame:Lerp(goal, a)
+            end
+        end
+    end)
+    log("Module AIMBOT loaded")
+end)
+
+-- ============ MODULE 15: AIM ASSIST ============
+pcall(function()
+    RunService.RenderStepped:Connect(function(dt)
+        if not C.AimAssist_Enabled then return end
+        if not canShowESP(LocalPlayer) then return end
+        local tgt = getTarget(C.SharedFOV, "Head", 3000, false, "FOV", true, 0.15)
+        if tgt then
+            local part = tgt.Character:FindFirstChild("Head")
+            if part then
+                local goal = CFrame.new(Camera.CFrame.Position, part.Position)
+                local a = math.clamp(C.AimAssist_Strength*dt*10, 0, 1)
+                Camera.CFrame = Camera.CFrame:Lerp(goal, a)
+            end
+        end
+    end)
+    log("Module AIM ASSIST loaded")
+end)
+
+-- ============ MODULE 16: SILENT AIM + KNIFE AIM HOOK ============
+pcall(function()
+    local silentTarget = nil
+    RunService.RenderStepped:Connect(function()
+        if not C.SA_Enabled or not canShowESP(LocalPlayer) then silentTarget = nil; return end
+        if math.random(1,100) > C.SA_HitChance then silentTarget = nil; return end
+        silentTarget = getTarget(C.SharedFOV, "Head", 3000, C.SA_WallCheck, "FOV", false, 0)
+    end)
+    
+    if hookmetamethod and getnamecallmethod then
+        local oldNamecall
+        oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+            -- Silent Aim
+            if C.SA_Enabled and silentTarget and getnamecallmethod() == "FireServer" then
+                local name = self.Name
+                local pname = self.Parent and self.Parent.Name or ""
+                local isShoot = name=="Shoot" or name=="Fire" or name=="ShootGun" or pname=="Revolver"
+                if isShoot then
+                    local tgtChar = silentTarget.Character
+                    if tgtChar then
+                        local part = tgtChar:FindFirstChild("Head") or tgtChar:FindFirstChild("HumanoidRootPart")
+                        if part then
+                            local vel = part.AssemblyLinearVelocity or Vector3.new()
+                            local pred = part.Position + vel*C.SA_Pred
+                            local origin = Camera.CFrame.Position
+                            local args = {...}
+                            if type(args[1])=="CFrame" then args[1]=CFrame.new(origin, pred)
+                            else table.insert(args,1,CFrame.new(origin,pred)) end
+                            if type(args[2])=="CFrame" then args[2]=CFrame.new(pred)
+                            else table.insert(args,2,CFrame.new(pred)) end
+                            return oldNamecall(self, unpack(args))
+                        end
+                    end
+                end
+            end
+            -- Knife Aim
+            if C.KA_Enabled and getnamecallmethod() == "FireServer" then
+                local name = self.Name
+                local pname = self.Parent and self.Parent.Name or ""
+                local isKnife = name:lower():find("knife") or name:lower():find("throw")
+                local isKnifeParent = pname == "Knife"
+                if isKnife or isKnifeParent then
+                    local args = {...}
+                    if #args >= 2 and typeof(args[1]) == "CFrame" and typeof(args[2]) == "CFrame" then
+                        local originPos = args[1].Position
+                        local targetPos = args[2].Position
+                        local targets = {}
+                        for _, p in ipairs(Players:GetPlayers()) do
+                            if p ~= LocalPlayer and isAlive(p) and canShowESP(p) then
+                                local tHrp = p.Character:FindFirstChild("HumanoidRootPart")
+                                if tHrp then
+                                    table.insert(targets, {hrp = tHrp, role = getRole(p)})
+                                end
+                            end
+                        end
+                        if #targets > 0 then
+                            local chosen = nil
+                            if C.KA_Mode == "Nearest" then
+                                local bestDist = math.huge
+                                for _, t in ipairs(targets) do
+                                    local d = (t.hrp.Position - originPos).Magnitude
+                                    if d < bestDist then bestDist = d; chosen = t end
+                                end
+                            else
+                                local bestDist = math.huge
+                                for _, t in ipairs(targets) do
+                                    local d = (t.hrp.Position - targetPos).Magnitude
+                                    if d < bestDist then bestDist = d; chosen = t end
+                                end
+                            end
+                            if chosen then
+                                local tPos = chosen.hrp.Position
+                                local vel = chosen.hrp.AssemblyLinearVelocity or Vector3.new()
+                                tPos = tPos + vel * C.KA_Pred
+                                local dir = (tPos - originPos)
+                                if dir.Magnitude > 0.01 then dir = dir.Unit end
+                                args[1] = CFrame.new(originPos, originPos + dir)
+                                args[2] = CFrame.new(tPos)
+                                return oldNamecall(self, unpack(args))
+                            end
+                        end
+                    end
+                end
+            end
+            return oldNamecall(self, ...)
+        end)
+    end
+    log("Module SILENT/KNIFE AIM loaded")
+end)
+
+-- ============ MODULE 17: BANGHACK ============
+pcall(function()
+    task.spawn(function()
+        while true do
+            task.wait(C.BH_Cooldown)
+            if C.BH_Enabled and canShowESP(LocalPlayer) then
+                local ch = LocalPlayer.Character
+                if ch then
+                    local gun = ch:FindFirstChild("Gun") or ch:FindFirstChild("Revolver")
+                    if not gun then
+                        local bp = LocalPlayer:FindFirstChild("Backpack")
+                        gun = bp and (bp:FindFirstChild("Gun") or bp:FindFirstChild("Revolver"))
+                        if gun then
+                            local hum = ch:FindFirstChildOfClass("Humanoid")
+                            if hum then pcall(function() hum:EquipTool(gun) end); task.wait(0.05) end
+                        end
+                    end
+                    if gun then
+                        local tgt = getTarget(C.SharedFOV, "Head", 1e30, C.BH_WallCheck, "FOV", false, 0)
+                        if tgt and tgt.Character then
+                            local part = tgt.Character:FindFirstChild("Head") or tgt.Character:FindFirstChild("HumanoidRootPart")
+                            if part then
+                                local pred = part.Position + (part.AssemblyLinearVelocity or Vector3.zero) * C.BH_Prediction
+                                local origin = Camera.CFrame.Position
+                                pcall(function()
+                                    local shoot = gun:FindFirstChild("Shoot") or gun:FindFirstChild("Fire")
+                                    if shoot then
+                                        shoot:FireServer(CFrame.new(origin, pred), CFrame.new(pred))
+                                    else gun:Activate() end
+                                end)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+    log("Module BANGHACK loaded")
+end)
+
+-- ============ MODULE 18: WALLSHOT / MURDER KILL ============
+local function doWallshot(target)
+    if not target or not target.Character then return end
+    local ch = LocalPlayer.Character
+    if not ch then return end
+    local gun = ch:FindFirstChild("Gun") or ch:FindFirstChild("Revolver")
+    if not gun then
+        local bp = LocalPlayer:FindFirstChild("Backpack")
+        gun = bp and (bp:FindFirstChild("Gun") or bp:FindFirstChild("Revolver"))
+        if gun then
+            local hum = ch:FindFirstChildOfClass("Humanoid")
+            if hum then pcall(function() hum:EquipTool(gun) end); task.wait(0.05) end
+        end
+    end
+    if not gun then return end
+    local origin = ch:FindFirstChild("RightHand") and ch.RightHand.Position or Camera.CFrame.Position
+    local tHrp = target.Character:FindFirstChild("HumanoidRootPart")
+    if not tHrp then return end
+    local tPos = tHrp.Position + (tHrp.AssemblyLinearVelocity or Vector3.zero) * 0.1
+    local dir = (tPos - origin)
+    if dir.Magnitude > 0.01 then dir = dir.Unit end
+    pcall(function()
+        local shoot = gun:FindFirstChild("Shoot") or gun:FindFirstChild("Fire")
+        if shoot then shoot:FireServer(CFrame.new(origin, origin + dir), CFrame.new(tPos)) end
+    end)
+end
+_G.doWallshot = doWallshot
+
+pcall(function()
+    task.spawn(function()
+        while true do
+            task.wait(C.MK_Interval)
+            if C.MK_Enabled then
+                local myRole = getRole(LocalPlayer)
+                if myRole == "Sheriff" or myRole == "Hero" or hasGun(LocalPlayer) then
+                    local m = getMurderer()
+                    if m then doWallshot(m) end
+                end
+            end
+        end
+    end)
+    log("Module MURDER KILL loaded")
+end)
+
+-- ============ MODULE 19: AUTO DODGE ============
+pcall(function()
+    local lastDodge = 0
+    RunService.Heartbeat:Connect(function()
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        if tick() - lastDodge < 0.5 then return end
+        -- Knife dodge
+        if C.ADK_Enabled then
+            for _, obj in ipairs(Workspace:GetChildren()) do
+                if obj.Name == "ThrownKnife" and obj:IsA("BasePart") then
+                    local d = (hrp.Position - obj.Position).Magnitude
+                    if d < C.ADK_Range then
+                        lastDodge = tick()
+                        hrp.CFrame = hrp.CFrame + hrp.CFrame.RightVector * 15
+                        return
+                    end
+                end
+            end
+        end
+        -- Murderer dodge
+        if C.AutoDodgeMurderer then
+            local m = getMurderer()
+            if m and m.Character then
+                local mHrp = m.Character:FindFirstChild("HumanoidRootPart")
+                if mHrp then
+                    local d = (hrp.Position - mHrp.Position).Magnitude
+                    if d < 15 then
+                        lastDodge = tick()
+                        local dir = (hrp.Position - mHrp.Position)
+                        if dir.Magnitude > 0.01 then dir = dir.Unit end
+                        hrp.CFrame = hrp.CFrame + dir * 12
+                    end
+                end
+            end
+        end
+    end)
+    log("Module AUTO DODGE loaded")
+end)
+
+-- ============ MODULE 20: HITBOX ============
+pcall(function()
+    local hitboxState = {}
+    RunService.Heartbeat:Connect(function()
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer then
+                local ch = p.Character
+                if ch then
+                    local hrp = ch:FindFirstChild("HumanoidRootPart")
+                    if hrp then
+                        if C.Hitbox_Enabled and canShowESP(p) then
+                            local r = getRole(p)
+                            local allow = (r=="Murderer" and C.Hitbox_M) or (r=="Sheriff" and C.Hitbox_S) or (r=="Hero" and C.Hitbox_H) or (r=="Innocent" and C.Hitbox_I)
+                            if allow then
+                                if not hitboxState[hrp] then
+                                    hitboxState[hrp] = {Size=hrp.Size, Transparency=hrp.Transparency}
+                                end
+                                hrp.Size = Vector3.new(C.Hitbox_Size, C.Hitbox_Size, C.Hitbox_Size)
+                                hrp.Transparency = 1
+                                hrp.CanCollide = false
+                            elseif hitboxState[hrp] then
+                                hrp.Size = hitboxState[hrp].Size
+                                hrp.Transparency = hitboxState[hrp].Transparency
+                                hitboxState[hrp] = nil
+                            end
+                        elseif hitboxState[hrp] then
+                            hrp.Size = hitboxState[hrp].Size
+                            hrp.Transparency = hitboxState[hrp].Transparency
+                            hitboxState[hrp] = nil
+                        end
+                    end
+                end
+            end
+        end
+    end)
+    log("Module HITBOX loaded")
+end)
+
+-- ============ MODULE 21: SPINBOT ============
+pcall(function()
+    RunService.RenderStepped:Connect(function()
+        if not C.SpinBot_Enabled then return end
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hrp and hum then
+            hum.AutoRotate = false
+            hrp.CFrame = hrp.CFrame * CFrame.Angles(0, math.rad(C.SpinBot_Speed), 0)
+        elseif hum then
+            hum.AutoRotate = true
+        end
+    end)
+    log("Module SPINBOT loaded")
+end)
+
+-- ============ MODULE 22: FLING ============
+local flinging = false
+local lastFling = 0
+local flingCancel = false
+local flingTrailParts = {}
+
+pcall(function()
+    local function makeFlingTrail(position)
+        if not C.Fling_Trail then return end
+        local p = Instance.new("Part")
+        p.Size = Vector3.new(0.8, 0.8, 0.8)
+        p.Shape = Enum.PartType.Ball
+        p.Anchored = true
+        p.CanCollide = false
+        p.CanQuery = false
+        p.CanTouch = false
+        p.Material = Enum.Material.Neon
+        p.Color = C.Fling_TrailColor
+        p.Transparency = 0.2
+        p.CFrame = CFrame.new(position)
+        p.Parent = Workspace
+        table.insert(flingTrailParts, {part = p, time = tick()})
+    end
+    _G.MakeFlingTrail = makeFlingTrail
+    
+    task.spawn(function()
+        while true do
+            task.wait(0.08)
+            local now = tick()
+            for i = #flingTrailParts, 1, -1 do
+                local tp = flingTrailParts[i]
+                if not tp.part or not tp.part.Parent then
+                    table.remove(flingTrailParts, i)
+                else
+                    local age = now - tp.time
+                    if age > 0.6 then
+                        pcall(function() tp.part:Destroy() end)
+                        table.remove(flingTrailParts, i)
+                    else
+                        tp.part.Transparency = 0.2 + (age / 0.6) * 0.8
+                        tp.part.Size = Vector3.new(0.8, 0.8, 0.8) * (1 - age / 0.6)
+                    end
+                end
+            end
+        end
+    end)
+    log("Module FLING TRAIL loaded")
+end)
+
+local function clearFlingTrail()
+    for _, tp in ipairs(flingTrailParts) do
+        if tp.part and tp.part.Parent then pcall(function() tp.part:Destroy() end) end
+    end
+    flingTrailParts = {}
+end
+
+local function randomPointInSphere(center, radius)
+    local theta = math.random() * math.pi * 2
+    local phi = math.acos(2 * math.random() - 1)
+    local r = radius * math.cbrt(math.random())
+    return center + Vector3.new(r * math.sin(phi) * math.cos(theta), r * math.sin(phi) * math.sin(theta), r * math.cos(phi))
+end
+
+local function jitterSpeed(base)
+    local factor = C.Fling_SpeedJitterMin + math.random() * (C.Fling_SpeedJitterMax - C.Fling_SpeedJitterMin)
+    return base * factor
+end
+
+local function startFling(target)
+    if not target or not isAlive(target) then return end
+    if flinging then return end
+    local now = tick()
+    if now - lastFling < C.Fling_Cooldown then return end
+    flinging = true
+    flingCancel = false
+    lastFling = now
+    
+    local myCh = LocalPlayer.Character
+    local myHrp = myCh and myCh:FindFirstChild("HumanoidRootPart")
+    local myHum = myCh and myCh:FindFirstChildOfClass("Humanoid")
+    if not (myHrp and myHum) then flinging = false return end
+    
+    local savedCF = myHrp.CFrame
+    local savedCollide = myHrp.CanCollide
+    local savedPlatform = myHum.PlatformStand
+    
+    pcall(function() Workspace.FallenPartsDestroyHeight = -1e8 end)
+    myHrp.CanCollide = false
+    myHum.PlatformStand = true
+    
+    local myBV = Instance.new("BodyVelocity")
+    myBV.Name = "JitterFling_BV"
+    myBV.MaxForce = Vector3.new(9e7, 9e7, 9e7)
+    myBV.P = 1e6
+    myBV.Parent = myHrp
+    
+    local startTime = tick()
+    local lastPoint = myHrp.Position
+    
+    while tick() - startTime < C.Fling_Duration do
+        if flingCancel then break end
+        if not target.Parent or not isAlive(target) then break end
+        local tHrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+        if not tHrp then break end
+        local tPos = tHrp.Position
+        
+        local jumps = math.max(1, C.Fling_JumpCount)
+        for jumpIdx = 1, jumps do
+            local point
+            if C.Fling_Mode == "Jitter" then
+                point = randomPointInSphere(tPos, C.Fling_Radius)
+            elseif C.Fling_Mode == "PingPong" then
+                local dir = lastPoint - tPos
+                if dir.Magnitude > 0.01 then dir = dir.Unit
+                else dir = Vector3.new(math.random()-0.5, math.random()-0.5, math.random()-0.5).Unit end
+                local r = C.Fling_Radius * (0.5 + math.random() * 0.5)
+                local jitter = Vector3.new(math.random()-0.5, math.random()-0.5, math.random()-0.5) * C.Fling_Radius * 0.3
+                point = tPos - dir * r + jitter
+            else
+                local theta = math.random() * math.pi * 2
+                local phi = math.acos(2 * math.random() - 1)
+                local r = C.Fling_Radius
+                point = tPos + Vector3.new(r * math.sin(phi) * math.cos(theta), r * math.sin(phi) * math.sin(theta), r * math.cos(phi))
+            end
+            
+            if C.Fling_Teleport then myHrp.CFrame = CFrame.new(point) end
+            local velDir = (point - lastPoint)
+            if velDir.Magnitude > 0.01 then velDir = velDir.Unit else velDir = Vector3.new(0,1,0) end
+            myBV.Velocity = velDir * jitterSpeed(C.Fling_Speed)
+            
+            if C.Fling_FireTouch and firetouchinterest then
+                pcall(function()
+                    firetouchinterest(myHrp, tHrp, 0)
+                    firetouchinterest(myHrp, tHrp, 1)
+                end)
+            end
+            if _G.MakeFlingTrail then _G.MakeFlingTrail(myHrp.Position) end
+            lastPoint = myHrp.Position
+        end
+        RunService.Heartbeat:Wait()
+    end
+    
+    if myBV and myBV.Parent then myBV:Destroy() end
+    
+    if C.Fling_RestoreSelf then
+        myHrp.Anchored = true
+        myHrp.CFrame = savedCF
+        task.wait(0.05)
+        myHrp.Anchored = false
+        myHrp.CanCollide = savedCollide
+        if myHum then
+            myHum.PlatformStand = savedPlatform
+            myHrp.AssemblyLinearVelocity = Vector3.zero
+            myHrp.AssemblyAngularVelocity = Vector3.zero
+        end
+    end
+    pcall(function() Workspace.FallenPartsDestroyHeight = ORIGINAL_FPDH end)
+    clearFlingTrail()
+    flinging = false
+end
+
+local function doFling(target) if target and isAlive(target) then task.spawn(startFling, target) end end
+_G.DoFling = doFling
+
+local function stopFling()
+    flingCancel = true
+    flinging = false
+    local myCh = LocalPlayer.Character
+    if myCh then
+        for _, obj in ipairs(myCh:GetDescendants()) do
+            if (obj:IsA("BodyVelocity") or obj:IsA("BodyAngularVelocity")) and obj.Name:find("JitterFling") then
+                pcall(function() obj:Destroy() end)
+            end
+        end
+        local hrp = myCh:FindFirstChild("HumanoidRootPart")
+        if hrp then hrp.AssemblyLinearVelocity = Vector3.zero hrp.AssemblyAngularVelocity = Vector3.zero end
+        local hum = myCh:FindFirstChildOfClass("Humanoid")
+        if hum then hum.PlatformStand = false end
+    end
+    clearFlingTrail()
+end
+
+pcall(function()
+    task.spawn(function()
+        while true do
+            task.wait(0.5)
+            if not flinging then
+                if C.Fling_AutoMurderer then local m = getMurderer() if m then doFling(m) end end
+                if C.Fling_AutoSheriff then local s = getSheriff() if s then doFling(s) end end
+            end
+        end
+    end)
+    log("Module FLING loaded")
+end)
+
+-- ============ MODULE 23: KILL ALL ============
+local function killRole(roleFilter)
+    log("Kill: "..roleFilter.." | Range: "..C.KillAll_Distance)
+    if not hasKnife(LocalPlayer) and getRole(LocalPlayer) ~= "Murderer" then
+        Library:Notify({Title="Kill", Content="Ты не мардер", Time=3}); return
+    end
+    local myCh = LocalPlayer.Character
+    local myHrp = myCh and myCh:FindFirstChild("HumanoidRootPart")
+    local myHum = myCh and myCh:FindFirstChildOfClass("Humanoid")
+    if not (myHrp and myHum) then return end
+    local knife = myCh:FindFirstChild("Knife") or (LocalPlayer:FindFirstChild("Backpack") and LocalPlayer.Backpack:FindFirstChild("Knife"))
+    if not knife then Library:Notify({Title="Kill", Content="Нет ножа", Time=3}); return end
+    if knife.Parent ~= myCh then pcall(function() myHum:EquipTool(knife) end); task.wait(0.1) end
+    if knife.Parent ~= myCh then return end
+    local stabRemote = nil
+    local events = knife:FindFirstChild("Events")
+    if events then stabRemote = events:FindFirstChild("KnifeStabbed") end
+    local targets = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and isAlive(p) then
+            local r = getRole(p)
+            local pass = false
+            if roleFilter == "All" then pass = true
+            elseif roleFilter == "Sheriff" and (r == "Sheriff" or r == "Hero") then pass = true
+            elseif roleFilter == "Murderer" and r == "Murderer" then pass = true
+            elseif roleFilter == "Innocent" and r == "Innocent" then pass = true end
+            if pass then
+                local tHrp = p.Character:FindFirstChild("HumanoidRootPart")
+                if tHrp then table.insert(targets, {player = p, hrp = tHrp, char = p.Character, savedCF = tHrp.CFrame}) end
+            end
+        end
+    end
+    if #targets == 0 then Library:Notify({Title="Kill", Content="Нет целей", Time=3}); return end
+    local savedCF = myHrp.CFrame
+    local savedCollide = myHrp.CanCollide    pcall(function() Workspace.FallenPartsDestroyHeight = -1e8 end)
+    myHrp.Anchored = true
+    myHrp.CanCollide = false
+    local killed = 0
+    
+    if C.KillAll_Method == "MyHitbox" then
+        for _, t in ipairs(targets) do
+            pcall(function()
+                if t.hrp and t.hrp.Parent then
+                    t.hrp.CFrame = myHrp.CFrame * CFrame.new(math.random(-2,2), math.random(0,1), math.random(-2,2))
+                    if C.KillAll_Freeze then t.hrp.CanCollide = false end
+                end
+            end)
+        end
+        task.wait(0.05)
+        for _, t in ipairs(targets) do
+            if isAlive(t.player) then
+                pcall(function()
+                    t.hrp.CFrame = myHrp.CFrame * CFrame.new(0, 0, 1.5)
+                    knife:Activate()
+                    if stabRemote then stabRemote:FireServer() end
+                    if C.KillAll_UseTouch and firetouchinterest then
+                        firetouchinterest(myHrp, t.hrp, 0)
+                        firetouchinterest(myHrp, t.hrp, 1)
+                        for _, part in ipairs(t.char:GetChildren()) do
+                            if part:IsA("BasePart") then
+                                firetouchinterest(myHrp, part, 0)
+                                firetouchinterest(myHrp, part, 1)
+                            end
+                        end
+                    end
+                end)
+                killed = killed + 1
+                if C.KillAll_Delay > 0 then task.wait(C.KillAll_Delay) end
+            end
+        end
+    else
+        for _, t in ipairs(targets) do
+            if isAlive(t.player) then
+                pcall(function()
+                    myHrp.CFrame = t.hrp.CFrame * CFrame.new(0, 0, 1.5)
+                    task.wait(0.02)
+                    knife:Activate()
+                    if stabRemote then stabRemote:FireServer() end
+                    if C.KillAll_UseTouch and firetouchinterest then
+                        firetouchinterest(myHrp, t.hrp, 0)
+                        firetouchinterest(t.hrp, myHrp, 1)
+                        for _, part in ipairs(t.char:GetChildren()) do
+                            if part:IsA("BasePart") then
+                                firetouchinterest(myHrp, part, 0)
+                                firetouchinterest(myHrp, part, 1)
+                            end
+                        end
+                    end
+                end)
+                killed = killed + 1
+                if C.KillAll_Delay > 0 then task.wait(C.KillAll_Delay) end
+            end
+        end
+    end
+    
+    if C.KillAll_Restore then
+        task.wait(0.3)
+        for _, t in ipairs(targets) do
+            if t.savedCF and t.hrp and t.hrp.Parent then pcall(function() t.hrp.CFrame = t.savedCF end) end
+        end
+    end
+    
+    myHrp.CFrame = savedCF
+    myHrp.CanCollide = savedCollide
+    myHrp.Anchored = false
+    myHrp.AssemblyLinearVelocity = Vector3.zero
+    myHrp.AssemblyAngularVelocity = Vector3.zero
+    pcall(function() Workspace.FallenPartsDestroyHeight = ORIGINAL_FPDH end)
+    log("Killed: "..killed)
+    Library:Notify({Title="Kill", Content="Обработано: "..killed, Time=3})
+end
+_G.killRole = killRole
+
+-- ============ MODULE 24: MOVEMENT ============
+pcall(function()
+    RunService.Heartbeat:Connect(function()
+        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if not hum then return end
+        if C.SpeedHack_Enabled then hum.WalkSpeed = C.SpeedHack_Value end
+        if C.JumpPower_Enabled then hum.JumpPower = C.JumpPower_Value; hum.UseJumpPower = true end
+    end)
+    RunService.Heartbeat:Connect(function(dt)
+        if not C.SpeedGlitch_Enabled then return end
+        local ch = LocalPlayer.Character
+        local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+        local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+        if not (hum and hrp) then return end
+        if hum.MoveDirection.Magnitude > 0 then
+            local dir = Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z).Unit
+            hrp.CFrame = hrp.CFrame + dir * (C.SpeedGlitch_Speed * dt)
+        end
+    end)
+    log("Module MOVEMENT loaded")
+end)
+
+-- ============ MODULE 25: FLY ============
+pcall(function()
+    local flyBV, flyBG
+    RunService.RenderStepped:Connect(function()
+        if not C.Fly_Enabled then
+            if flyBV then flyBV:Destroy() flyBV = nil end
+            if flyBG then flyBG:Destroy() flyBG = nil end
+            return
+        end
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        if not flyBV then
+            flyBV = Instance.new("BodyVelocity", hrp)
+            flyBV.MaxForce = Vector3.new(9e7, 9e7, 9e7)
+            flyBV.Velocity = Vector3.zero
+        end
+        if not flyBG then
+            flyBG = Instance.new("BodyGyro", hrp)
+            flyBG.MaxTorque = Vector3.new(9e7, 9e7, 9e7)
+            flyBG.P = 9e4
+        end
+        local move = Vector3.zero
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then move += Camera.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then move -= Camera.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then move -= Camera.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then move += Camera.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move += Vector3.new(0,1,0) end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then move -= Vector3.new(0,1,0) end
+        if move.Magnitude > 0 then flyBV.Velocity = move.Unit * C.Fly_Speed
+        else flyBV.Velocity = Vector3.zero end
+        flyBG.CFrame = Camera.CFrame
+    end)
+    log("Module FLY loaded")
+end)
+
+-- ============ MODULE 26: INFINITE JUMP ============
+pcall(function()
+    UserInputService.JumpRequest:Connect(function()
+        if not C.InfiniteJump_Enabled then return end
+        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end)
+    log("Module INFINITE JUMP loaded")
+end)
+
+-- ============ MODULE 27: NOCLIP ============
+pcall(function()
+    RunService.Stepped:Connect(function()
+        if not C.NoclipEnabled then return end
+        local ch = LocalPlayer.Character
+        if ch then
+            for _, part in ipairs(ch:GetDescendants()) do
+                if part:IsA("BasePart") then part.CanCollide = false end
+            end
+        end
+    end)
+    log("Module NOCLIP loaded")
+end)
+
+-- ============ MODULE 28: ANTI-VOID / STUN / FLING / KICK ============
+pcall(function()
+    local lastSafeCF = nil
+    task.spawn(function()
+        while true do
+            task.wait(0.3)
+            local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            if hrp and hrp.Position.Y > -30 then lastSafeCF = hrp.CFrame end
+        end
+    end)
+    RunService.Heartbeat:Connect(function()
+        if not C.AntiVoid then return end
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        if hrp.Position.Y < -80 then
+            hrp.CFrame = lastSafeCF or CFrame.new(0, 50, 0)
+            hrp.AssemblyLinearVelocity = Vector3.zero
+        end
+    end)
+    RunService.Stepped:Connect(function()
+        if not C.AntiStun then return end
+        local ch = LocalPlayer.Character
+        if not ch then return end
+        for _, obj in ipairs(ch:GetDescendants()) do
+            if obj:IsA("StringValue") or obj:IsA("BoolValue") then
+                local n = obj.Name:lower()
+                if n:find("stun") or n:find("freeze") or n:find("ragdoll") then obj:Destroy() end
+            end
+        end
+    end)
+    RunService.Stepped:Connect(function()
+        if not C.AntiFling then return end
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character then
+                for _, part in ipairs(p.Character:GetDescendants()) do
+                    if part:IsA("BasePart") then part.CanCollide = false end
+                end
+            end
+        end
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if hrp and (hrp.AssemblyLinearVelocity.Magnitude>100 or hrp.AssemblyAngularVelocity.Magnitude>100) then
+            hrp.AssemblyLinearVelocity = Vector3.zero
+            hrp.AssemblyAngularVelocity = Vector3.zero
+        end
+    end)
+    if hookmetamethod and getnamecallmethod then
+        local oldNc = hookmetamethod(game, "__namecall", function(self, ...)
+            if C.AntiKick and getnamecallmethod() == "Kick" then return end
+            return oldNc(self, ...)
+        end)
+    end
+    log("Module ANTI loaded")
+end)
+
+-- ============ MODULE 29: ANTI-SIT ============
+pcall(function()
+    RunService.Heartbeat:Connect(function()
+        if not C.AntiSit then return end
+        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum and hum.Sit then hum.Sit = false end
+    end)
+    log("Module ANTI-SIT loaded")
+end)
+
+-- ============ MODULE 30: INVIS ============
+pcall(function()
+    local invisConn = nil
+    local function applyLocalAlpha(a)
+        local ch = LocalPlayer.Character
+        if not ch then return end
+        for _, part in ipairs(ch:GetDescendants()) do
+            if part:IsA("BasePart") then part.LocalTransparencyModifier = a
+            elseif part:IsA("Decal") then part.Transparency = a end
+        end
+    end
+    task.spawn(function()
+        while true do
+            task.wait(0.1)
+            if C.InvisEnabled and not invisConn then
+                invisConn = RunService.RenderStepped:Connect(function() applyLocalAlpha(1) end)
+            end
+            if not C.InvisEnabled and invisConn then
+                invisConn:Disconnect(); invisConn = nil; applyLocalAlpha(0)
+            end
+        end
+    end)
+    log("Module INVIS loaded")
+end)
+
+-- ============ MODULE 31: AUTO GRAB ============
+pcall(function()
+    local function findGun() return Workspace:FindFirstChild("GunDrop", true) or Workspace:FindFirstChild("DroppedGun", true) end
+    local function grabOnce()
+        if not isAlive(LocalPlayer) then return end
+        if getRole(LocalPlayer) == "Murderer" then return end
+        if hasGun(LocalPlayer) then return end
+        local gun = findGun()
+        if not gun then return end
+        local handle = gun:FindFirstChild("Handle") or gun:FindFirstChildOfClass("BasePart") or (gun:IsA("BasePart") and gun)
+        if not handle then return end
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        local saved = hrp.CFrame
+        hrp.CFrame = handle.CFrame * CFrame.new(0, -1, 0)
+        if firetouchinterest then firetouchinterest(hrp, handle, 0) firetouchinterest(hrp, handle, 1) end
+        hrp.CFrame = saved
+    end
+    task.spawn(function()
+        while true do
+            if C.AutoGrab_Enabled then
+                local sec = math.max(C.AutoGrab_Interval/1000, 0)
+                if sec > 0 then pcall(grabOnce) task.wait(sec) else pcall(grabOnce) RunService.Heartbeat:Wait() end
+            else task.wait(0.1) end
+        end
+    end)
+    log("Module AUTO GRAB loaded")
+end)
+
+-- ============ MODULE 32: AUTO FARM ============
+pcall(function()
+    task.spawn(function()
+        while true do
+            task.wait(0.1)
+            if C.AutoFarmCoins then
+                local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    local best, bestD = nil, math.huge
+                    for _, obj in ipairs(Workspace:GetDescendants()) do
+                        if obj:IsA("BasePart") and (obj.Name=="Coin" or obj.Name=="CoinContainer") then
+                            local d = (obj.Position - hrp.Position).Magnitude
+                            if d < bestD then bestD = d; best = obj end
+                        end
+                    end
+                    if best then
+                        local dir = (best.Position - hrp.Position)
+                        if dir.Magnitude > 3 then
+                            hrp.CFrame = hrp.CFrame + dir.Unit * math.min(C.AutoFarmSpeed*0.1, dir.Magnitude)
+                        elseif firetouchinterest then
+                            firetouchinterest(hrp, best, 0)
+                            firetouchinterest(hrp, best, 1)
+                        end
+                    end
+                end
+            end
+        end
+    end)
+    log("Module AUTO FARM loaded")
+end)
+
+-- ============ MODULE 33: EMOTE SPAM ============
+pcall(function()
+    task.spawn(function()
+        while true do
+            task.wait(0.1)
+            if C.AutoEmoteSpam then
+                local pe = RS:FindFirstChild("PlayEmote")
+                if pe then
+                    pcall(function() pe:FireServer("zen") end)
+                    task.wait(0.1)
+                    pcall(function() pe:FireServer("sit") end)
+                end
+            end
+        end
+    end)
+    log("Module EMOTE SPAM loaded")
+end)
+
+-- ============ MODULE 34: ROLE CHAT ALERTS ============
+pcall(function()
+    task.spawn(function()
+        while true do
+            task.wait(0.5)
+            if C.RoleChatAlerts then
+                local m = getMurderer()
+                local s = getSheriff()
+                local text = ""
+                if m then text = "[Celestial] Убийца: "..m.DisplayName end
+                if s then
+                    if text ~= "" then text = text.." | " end
+                    text = text.."Шериф: "..s.DisplayName
+                end
+                if text ~= "" then
+                    pcall(function()
+                        game:GetService("StarterGui"):SetCore("ChatMakeSystemMessage", {
+                            Text = text, Color = Color3.fromRGB(0,150,255),
+                            Font = Enum.Font.SourceSansBold, TextSize = 15
+                        })
+                    end)
+                end
+            end
+        end
+    end)
+    log("Module CHAT ALERTS loaded")
+end)
+
+-- ============ MODULE 35: SERVER HOP ============
+pcall(function()
+    _G.ServerHop = function()
+        local TPS = game:GetService("TeleportService")
+        local HS = game:GetService("HttpService")
+        local url = "https://games.roblox.com/v1/games/"..game.PlaceId.."/servers/Public?sortOrder=Asc&limit=100"
+        local ok, res = pcall(function() return HS:JSONDecode(game:HttpGet(url)) end)
+        if ok and res and res.data then
+            for _, srv in ipairs(res.data) do
+                if srv.id ~= game.JobId and srv.playing < srv.maxPlayers then
+                    pcall(function() TPS:TeleportToPlaceInstance(game.PlaceId, srv.id, LocalPlayer) end)
+                    return
+                end
+            end
+        end
+    end
+    _G.Rejoin = function() pcall(function() game:GetService("TeleportService"):Teleport(game.PlaceId, LocalPlayer) end) end
+    log("Module SERVER HOP loaded")
+end)
+
+-- ============ MODULE 36: WEAPONS ============
+pcall(function()
+    local fakeWeapons = {knife=nil, gun=nil}
+    local SKIN_COLORS = {Default=nil, Red=Color3.fromRGB(255,0,0), Blue=Color3.fromRGB(0,100,255), Gold=Color3.fromRGB(255,200,0), Neon=Color3.fromRGB(0,255,200), Green=Color3.fromRGB(0,255,60), Purple=Color3.fromRGB(160,60,255)}
+    local function applySkin(tool, kind)
+        if not tool then return end
+        local col = SKIN_COLORS[kind=="knife" and C.W_SkinKnife or C.W_SkinGun]
+        local handle = tool:FindFirstChild("Handle")
+        if handle and col then handle.Color = col handle.Material = Enum.Material.Neon end
+    end
+    local function getWeaponTemplate(kind)
+        for _, p in ipairs(Players:GetPlayers()) do
+            local ch = p.Character
+            if ch then
+                if kind=="knife" and ch:FindFirstChild("Knife") then return ch.Knife end
+                if kind=="gun" and (ch:FindFirstChild("Gun") or ch:FindFirstChild("Revolver")) then return ch:FindFirstChild("Gun") or ch:FindFirstChild("Revolver") end
+            end
+            local bp = p:FindFirstChild("Backpack")
+            if bp then
+                if kind=="knife" and bp:FindFirstChild("Knife") then return bp.Knife end
+                if kind=="gun" and (bp:FindFirstChild("Gun") or bp:FindFirstChild("Revolver")) then return bp:FindFirstChild("Gun") or bp:FindFirstChild("Revolver") end
+            end
+        end
+    end
+    _G.SpawnFake = function(kind)
+        local tpl = getWeaponTemplate(kind)
+        if not tpl then Library:Notify({Title="Weapons", Content="Не найдено", Time=3}); return end
+        local ch = LocalPlayer.Character
+        local bp = LocalPlayer:FindFirstChild("Backpack")
+        if not (ch and bp) then return end
+        local name = (kind=="knife" and "FakeKnife" or "FakeGun")
+        if bp:FindFirstChild(name) then bp[name]:Destroy() end
+        local clone = tpl:Clone()
+        clone.Name = name; clone.Parent = bp
+        applySkin(clone, kind)
+        fakeWeapons[kind] = clone
+    end
+    _G.CloneWeapon = function(target, kind)
+        if not target or not target.Character then return end
+        local ch = target.Character
+        local tool
+        if kind=="knife" then tool = ch:FindFirstChild("Knife") or (target.Backpack and target.Backpack:FindFirstChild("Knife"))
+        else tool = ch:FindFirstChild("Gun") or ch:FindFirstChild("Revolver") or (target.Backpack and (target.Backpack:FindFirstChild("Gun") or target.Backpack:FindFirstChild("Revolver"))) end
+        if not tool then return end
+        local bp = LocalPlayer:FindFirstChild("Backpack")
+        if not bp then return end
+        local name = (kind=="knife" and "Knife" or "Gun")
+        if bp:FindFirstChild(name) then bp[name]:Destroy() end
+        local nt = tool:Clone(); nt.Name = name; nt.Parent = bp
+        applySkin(nt, kind)
+    end
+    task.spawn(function()
+        while task.wait(1) do
+            if C.W_AutoCloneMurder then
+                local m = getMurderer()
+                if m and not hasKnife(LocalPlayer) then _G.CloneWeapon(m, "knife") end
+            end
+            if C.W_AutoCloneSheriff then
+                local s = getSheriff()
+                if s and not hasGun(LocalPlayer) then _G.CloneWeapon(s, "gun") end
+            end
+        end
+    end)
+    log("Module WEAPONS loaded")
+end)
+
+-- ============ MODULE 37: PLAYER LIST ============
+local playerList = {"None"}
+local function refreshPlayerList()
+    local list = {"None"}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then table.insert(list, p.Name) end
+    end
+    playerList = list
+    if Options.Fling_Target and Options.Fling_Target.Refresh then
+        pcall(function() Options.Fling_Target:Refresh(list, true) end)
+    end
+end
+refreshPlayerList()
+task.spawn(function() while true do task.wait(0.5); refreshPlayerList() end end)
+
+-- ============ MODULE 38: CUSTOM CROSSHAIR ============
+pcall(function()
+    local crosshair = Drawing.new("Line")
+    local crosshair2 = Drawing.new("Line")
+    crosshair.Thickness = 1
+    crosshair2.Thickness = 1
+    crosshair.Color = C.CrosshairColor
+    crosshair2.Color = C.CrosshairColor
+    RunService.RenderStepped:Connect(function()
+        if not C.CustomCrosshair then
+            crosshair.Visible = false
+            crosshair2.Visible = false
+            return
+        end
+        local vp = Camera.ViewportSize
+        local cx, cy = vp.X/2, vp.Y/2
+        crosshair.From = Vector2.new(cx-10, cy)
+        crosshair.To = Vector2.new(cx+10, cy)
+        crosshair.Visible = true
+        crosshair2.From = Vector2.new(cx, cy-10)
+        crosshair2.To = Vector2.new(cx, cy+10)
+        crosshair2.Visible = true
+    end)
+    log("Module CROSSHAIR loaded")
+end)
+
+-- ============ MODULE 39: FPS UNLOCK / LOW GRAPHICS ============
+pcall(function()
+    task.spawn(function()
+        while true do
+            task.wait(0.5)
+            if C.LowGraphics then
+                pcall(function()
+                    settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+                end)
+                for _, obj in ipairs(Lighting:GetChildren()) do
+                    if obj:IsA("PostEffect") or obj:IsA("Atmosphere") or obj:IsA("Clouds") or obj:IsA("Sky") then
+                        obj:Destroy()
+                    end
+                end
+            end
+        end
+    end)
+    log("Module GRAPHICS loaded")
+end)
+
+-- ============ MODULE 40: WATERMARK ============
+pcall(function()
+    local wm = Instance.new("ScreenGui")
+    wm.Name = "CelestialWatermark"
+    wm.ResetOnSpawn = false
+    wm.Parent = game:GetService("CoreGui")
+    
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 220, 0, 30)
+    frame.Position = UDim2.new(1, -230, 0, 10)
+    frame.BackgroundColor3 = Color3.fromRGB(15,15,25)
+    frame.BackgroundTransparency = 0.3
+    frame.BorderSizePixel = 0
+    frame.Parent = wm
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0,8)
+    corner.Parent = frame
+    
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(120,45,200)
+    stroke.Thickness = 1.5
+    stroke.Parent = frame
+    
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1,0,1,0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = "Celestial v32.0 | CODY MOD"
+    lbl.TextColor3 = Color3.fromRGB(255,255,255)
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 12
+    lbl.Parent = frame
+    log("Module WATERMARK loaded")
+end)
+
+-- ============ UI ============
+local VTab = Window:AddTab("Visuals", "eye")
+local LTab = Window:AddTab("Lighting", "sun")
+local CTab = Window:AddTab("Combat", "crosshair")
+local FTab = Window:AddTab("Fling", "wind")
+local KTab = Window:AddTab("Kill", "swords")
+local MTab = Window:AddTab("Movement", "move")
+local ATab = Window:AddTab("Auto", "zap")
+local XTab = Window:AddTab("Misc", "settings")
+local STab = Window:AddTab("Settings", "settings")
+
+-- VISUALS
+pcall(function()
+    local HL = VTab:AddLeftGroupbox("Highlight")
+    HL:AddToggle("HL_Enabled",{Text="Enable",Default=false,Callback=function(v) C.HL_Enabled=v end})
+    HL:AddToggle("HL_Pulse",{Text="★ Pulse Mode",Default=false,Callback=function(v) C.HL_Pulse=v end})
+    HL:AddSlider("HL_PulseSpeed",{Text="Pulse Speed",Min=0.1,Max=10,Default=2,Rounding=2,Callback=function(v) C.HL_PulseSpeed=v end})
+    HL:AddDropdown("HL_Roles",{Values={"Murderer","Sheriff","Innocent","Hero"},Default={"Murderer","Sheriff","Innocent","Hero"},Multi=true,Text="Roles",Callback=function(v)
+        local t={} if type(v)=="table" then for _,k in ipairs(v) do t[k]=true end end
+        C.HL_M=t.Murderer==true C.HL_S=t.Sheriff==true C.HL_I=t.Innocent==true C.HL_H=t.Hero==true
+    end})
+    HL:AddSlider("HL_Fill",{Text="Fill",Min=0,Max=1,Default=0.5,Rounding=2,Callback=function(v) C.HL_Fill=v end})
+    HL:AddSlider("HL_Outline",{Text="Outline",Min=0,Max=1,Default=0,Rounding=2,Callback=function(v) C.HL_Outline=v end})
+    HL:AddLabel("M"):AddColorPicker("HL_MCol",{Default=Color3.fromRGB(255,0,0),Callback=function(v) C.HL_MCol=v end})
+    HL:AddLabel("S"):AddColorPicker("HL_SCol",{Default=Color3.fromRGB(0,100,255),Callback=function(v) C.HL_SCol=v end})
+    HL:AddLabel("I"):AddColorPicker("HL_ICol",{Default=Color3.fromRGB(0,255,100),Callback=function(v) C.HL_ICol=v end})
+    HL:AddLabel("H"):AddColorPicker("HL_HCol",{Default=Color3.fromRGB(255,215,0),Callback=function(v) C.HL_HCol=v end})
+
+    local BX = VTab:AddRightGroupbox("Box / Tracers")
+    BX:AddToggle("Box_Enabled",{Text="Box",Default=false,Callback=function(v) C.Box_Enabled=v end})
+    BX:AddSlider("Box_Thickness",{Text="Thickness",Min=1,Max=10,Default=1,Rounding=0,Callback=function(v) C.Box_Thickness=v end})
+    BX:AddToggle("Tr_Enabled",{Text="Tracers",Default=false,Callback=function(v) C.Tr_Enabled=v end})
+    BX:AddDropdown("Tr_Origin",{Values={"Center","Bottom","Top"},Default="Bottom",Callback=function(v) C.Tr_Origin=v end})
+    BX:AddSlider("Tr_Thick",{Text="Thickness",Min=0.5,Max=5,Default=1.5,Rounding=2,Callback=function(v) C.Tr_Thick=v end})
+
+    local IE = VTab:AddLeftGroupbox("Info ESP")
+    IE:AddToggle("Name_Enabled",{Text="Names",Default=false,Callback=function(v) C.Name_Enabled=v end})
+    IE:AddToggle("HP_Enabled",{Text="Health",Default=false,Callback=function(v) C.HP_Enabled=v end})
+    IE:AddToggle("Dist_Enabled",{Text="Distance",Default=false,Callback=function(v) C.Dist_Enabled=v end})
+
+    local CH = VTab:AddRightGroupbox("Character FX")
+    CH:AddToggle("Fire",{Text="Fire",Default=false,Callback=function(v) C.Fire=v end})
+    CH:AddToggle("Smoke",{Text="Smoke",Default=false,Callback=function(v) C.Smoke=v end})
+    CH:AddToggle("Sparkles",{Text="Sparkles",Default=false,Callback=function(v) C.Sparkles=v end})
+    CH:AddToggle("Headless",{Text="Headless",Default=false,Callback=function(v) C.Headless=v end})
+    CH:AddToggle("Korblox",{Text="Korblox Leg",Default=false,Callback=function(v) C.Korblox=v end})
+
+    local SS = VTab:AddLeftGroupbox("Screen")
+    SS:AddToggle("Stretch_Enabled",{Text="Stretch",Default=false,Callback=function(v) C.Stretch_Enabled=v; if _G.ApplyStretch then _G.ApplyStretch(v) end end})
+    SS:AddSlider("Stretch_Factor",{Text="Factor",Min=0.3,Max=1.5,Default=0.75,Rounding=2,Callback=function(v) C.Stretch_Factor=v end})
+    SS:AddToggle("FOV_Enabled",{Text="FOV",Default=false,Callback=function(v) C.FOV_Enabled=v end})
+    SS:AddSlider("FOV_Value",{Text="FOV",Min=30,Max=120,Default=70,Rounding=0,Callback=function(v) C.FOV_Value=v end})
+
+    local CR = VTab:AddRightGroupbox("Crosshair")
+    CR:AddToggle("CustomCrosshair",{Text="Enable",Default=false,Callback=function(v) C.CustomCrosshair=v end})
+    CR:AddLabel("Color"):AddColorPicker("CrosshairColor",{Default=Color3.fromRGB(0,255,0),Callback=function(v) C.CrosshairColor=v end})
+
+    local CS = VTab:AddLeftGroupbox("Character Size")
+    CS:AddToggle("CharSize_Enabled",{Text="Enable",Default=false,Callback=function(v) C.CharSize_Enabled=v end})
+    CS:AddSlider("CharSize_Value",{Text="Size",Min=0.5,Max=3,Default=1,Rounding=2,Callback=function(v) C.CharSize_Value=v end})
+end)
+
+-- LIGHTING
+pcall(function()
+    local LG = LTab:AddLeftGroupbox("Basic")
+    LG:AddToggle("Lighting_Brightness",{Text="Brightness",Default=false,Callback=function(v) C.Lighting_Brightness=v end})
+    LG:AddSlider("Lighting_BrightnessV",{Text="Value",Min=0,Max=10,Default=2,Rounding=1,Callback=function(v) C.Lighting_BrightnessV=v end})
+    LG:AddToggle("Lighting_FullBright",{Text="Full Bright",Default=false,Callback=function(v) C.Lighting_FullBright=v end})
+    LG:AddToggle("Lighting_Time",{Text="Time of Day",Default=false,Callback=function(v) C.Lighting_Time=v end})
+    LG:AddSlider("Lighting_TimeV",{Text="Time",Min=0,Max=24,Default=14,Rounding=1,Callback=function(v) C.Lighting_TimeV=v end})
+    LG:AddToggle("Lighting_Shadows",{Text="Disable Shadows",Default=false,Callback=function(v) C.Lighting_Shadows=v end})
+
+    local Amb = LTab:AddRightGroupbox("Ambient")
+    Amb:AddToggle("Lighting_Ambient",{Text="Ambient",Default=false,Callback=function(v) C.Lighting_Ambient=v end})
+    Amb:AddLabel("Ambient Color"):AddColorPicker("Lighting_AmbientC",{Default=Color3.fromRGB(80,80,80),Callback=function(v) C.Lighting_AmbientC=v end})
+    Amb:AddToggle("Lighting_Outdoor",{Text="Outdoor Ambient",Default=false,Callback=function(v) C.Lighting_Outdoor=v end})
+    Amb:AddLabel("Outdoor Color"):AddColorPicker("Lighting_OutdoorC",{Default=Color3.fromRGB(80,80,80),Callback=function(v) C.Lighting_OutdoorC=v end})
+
+    local FG = LTab:AddLeftGroupbox("Fog")
+    FG:AddToggle("Lighting_Fog",{Text="Enable Fog",Default=false,Callback=function(v) C.Lighting_Fog=v end})
+    FG:AddSlider("Lighting_FogS",{Text="Start",Min=0,Max=1000,Default=0,Rounding=0,Callback=function(v) C.Lighting_FogS=v end})
+    FG:AddSlider("Lighting_FogE",{Text="End",Min=10,Max=5000,Default=500,Rounding=0,Callback=function(v) C.Lighting_FogE=v end})
+    FG:AddLabel("Color"):AddColorPicker("Lighting_FogC",{Default=Color3.fromRGB(200,200,200),Callback=function(v) C.Lighting_FogC=v end})
+    FG:AddToggle("Lighting_RemoveFog",{Text="Remove Fog",Default=false,Callback=function(v) C.Lighting_RemoveFog=v end})
+
+    local Atm = LTab:AddRightGroupbox("Atmosphere")
+    Atm:AddToggle("Atm_Enabled",{Text="Enable",Default=false,Callback=function(v) C.Atm_Enabled=v end})
+    Atm:AddSlider("Atm_Density",{Text="Density",Min=0,Max=1,Default=0.35,Rounding=2,Callback=function(v) C.Atm_Density=v end})
+    Atm:AddSlider("Atm_Offset",{Text="Offset",Min=0,Max=1,Default=0,Rounding=2,Callback=function(v) C.Atm_Offset=v end})
+    Atm:AddSlider("Atm_Haze",{Text="Haze",Min=0,Max=10,Default=1,Rounding=2,Callback=function(v) C.Atm_Haze=v end})
+    Atm:AddSlider("Atm_Glare",{Text="Glare",Min=0,Max=10,Default=0,Rounding=2,Callback=function(v) C.Atm_Glare=v end})
+    Atm:AddLabel("Color"):AddColorPicker("Atm_Color",{Default=Color3.fromRGB(199,212,255),Callback=function(v) C.Atm_Color=v end})
+    Atm:AddLabel("Decay"):AddColorPicker("Atm_Decay",{Default=Color3.fromRGB(106,112,125),Callback=function(v) C.Atm_Decay=v end})
+
+    local EF = LTab:AddLeftGroupbox("Effects")
+    EF:AddToggle("Bloom_Enabled",{Text="Bloom",Default=false,Callback=function(v) C.Bloom_Enabled=v end})
+    EF:AddSlider("Bloom_I",{Text="Intensity",Min=0,Max=5,Default=1,Rounding=2,Callback=function(v) C.Bloom_I=v end})
+    EF:AddSlider("Bloom_S",{Text="Size",Min=0,Max=100,Default=24,Rounding=0,Callback=function(v) C.Bloom_S=v end})
+    EF:AddSlider("Bloom_T",{Text="Threshold",Min=0,Max=3,Default=1,Rounding=2,Callback=function(v) C.Bloom_T=v end})
+    EF:AddToggle("CC_Enabled",{Text="ColorCorrection",Default=false,Callback=function(v) C.CC_Enabled=v end})
+    EF:AddSlider("CC_B",{Text="Brightness",Min=-1,Max=1,Default=0,Rounding=2,Callback=function(v) C.CC_B=v end})
+    EF:AddSlider("CC_C",{Text="Contrast",Min=-1,Max=1,Default=0,Rounding=2,Callback=function(v) C.CC_C=v end})
+    EF:AddSlider("CC_S",{Text="Saturation",Min=-1,Max=1,Default=0,Rounding=2,Callback=function(v) C.CC_S=v end})
+    EF:AddLabel("Tint"):AddColorPicker("CC_Tint",{Default=Color3.fromRGB(255,255,255),Callback=function(v) C.CC_Tint=v end})
+
+    local E2 = LTab:AddRightGroupbox("More Effects")
+    E2:AddToggle("SunRays_Enabled",{Text="Sun Rays",Default=false,Callback=function(v) C.SunRays_Enabled=v end})
+    E2:AddSlider("SunRays_I",{Text="Intensity",Min=0,Max=1,Default=0.1,Rounding=2,Callback=function(v) C.SunRays_I=v end})
+    E2:AddSlider("SunRays_Spread",{Text="Spread",Min=0,Max=1,Default=1,Rounding=2,Callback=function(v) C.SunRays_Spread=v end})
+    E2:AddToggle("DoF_Enabled",{Text="Depth of Field",Default=false,Callback=function(v) C.DoF_Enabled=v end})
+    E2:AddSlider("DoF_Far",{Text="Far",Min=0,Max=1,Default=0.1,Rounding=2,Callback=function(v) C.DoF_Far=v end})
+    E2:AddSlider("DoF_Near",{Text="Near",Min=0,Max=1,Default=0.1,Rounding=2,Callback=function(v) C.DoF_Near=v end})
+    E2:AddSlider("DoF_Focus",{Text="Focus",Min=0,Max=500,Default=50,Rounding=0,Callback=function(v) C.DoF_Focus=v end})
+    E2:AddToggle("Blur_Enabled",{Text="Blur",Default=false,Callback=function(v) C.Blur_Enabled=v end})
+    E2:AddSlider("Blur_Size",{Text="Blur Size",Min=0,Max=56,Default=24,Rounding=0,Callback=function(v) C.Blur_Size=v end})
+
+    local skyList = {}
+    if _G.CelestialSkyboxes then
+        for k in pairs(_G.CelestialSkyboxes) do table.insert(skyList, k) end
+        table.sort(skyList)
+    else
+        skyList = {"HD"}
+    end
+    local SK = LTab:AddLeftGroupbox("Skybox")
+    SK:AddToggle("Skybox_Enabled",{Text="Enable",Default=false,Callback=function(v) C.Skybox_Enabled=v end})
+    SK:AddDropdown("Skybox_Sel",{Values=skyList,Default="HD",Callback=function(v) C.Skybox_Sel=v end})
+end)
+
+-- COMBAT
+pcall(function()
+    local SF = CTab:AddLeftGroupbox("Shared FOV")
+    SF:AddSlider("SharedFOV",{Text="FOV Radius",Min=10,Max=2000,Default=200,Rounding=0,Callback=function(v) C.SharedFOV=v end})
+
+    local SA = CTab:AddLeftGroupbox("Silent Aim")
+    SA:AddToggle("SA_Enabled",{Text="Enable",Default=false,Callback=function(v) C.SA_Enabled=v end})
+    SA:AddToggle("SA_WallCheck",{Text="WallCheck",Default=false,Callback=function(v) C.SA_WallCheck=v end})
+    SA:AddSlider("SA_Pred",{Text="Prediction",Min=0,Max=1,Default=0.15,Rounding=3,Callback=function(v) C.SA_Pred=v end})
+    SA:AddSlider("SA_HitChance",{Text="Hit Chance",Min=1,Max=100,Default=100,Rounding=0,Callback=function(v) C.SA_HitChance=v end})
+
+    local AB = CTab:AddRightGroupbox("Aimbot")
+    AB:AddToggle("AB_Enabled",{Text="Enable",Default=false,Callback=function(v) C.AB_Enabled=v end})
+    AB:AddToggle("AB_WallCheck",{Text="WallCheck",Default=false,Callback=function(v) C.AB_WallCheck=v end})
+    AB:AddToggle("AB_ShowFOV",{Text="Show FOV",Default=true,Callback=function(v) C.AB_ShowFOV=v end})
+    AB:AddToggle("AB_Prediction",{Text="Prediction",Default=true,Callback=function(v) C.AB_Prediction=v end})
+    AB:AddSlider("AB_Smooth",{Text="Smooth",Min=0,Max=1,Default=0.2,Rounding=3,Callback=function(v) C.AB_Smooth=v end})
+
+    local AA = CTab:AddLeftGroupbox("Aim Assist")
+    AA:AddToggle("AimAssist_Enabled",{Text="Enable",Default=false,Callback=function(v) C.AimAssist_Enabled=v end})
+    AA:AddSlider("AimAssist_Strength",{Text="Strength",Min=0,Max=1,Default=0.3,Rounding=2,Callback=function(v) C.AimAssist_Strength=v end})
+
+    local BH = CTab:AddRightGroupbox("Banghack")
+    BH:AddToggle("BH_Enabled",{Text="Enable",Default=false,Callback=function(v) C.BH_Enabled=v end})
+    BH:AddToggle("BH_WallCheck",{Text="WallCheck",Default=false,Callback=function(v) C.BH_WallCheck=v end})
+    BH:AddSlider("BH_Cooldown",{Text="Cooldown",Min=0.05,Max=1,Default=0.15,Rounding=2,Callback=function(v) C.BH_Cooldown=v end})
+    BH:AddSlider("BH_Prediction",{Text="Prediction",Min=0,Max=0.5,Default=0.15,Rounding=3,Callback=function(v) C.BH_Prediction=v end})
+
+    local KA = CTab:AddLeftGroupbox("Silent Knife Aim")
+    KA:AddToggle("KA_Enabled",{Text="Enable",Default=false,Callback=function(v) C.KA_Enabled=v end})
+    KA:AddDropdown("KA_Mode",{Values={"Nearest","Crosshair"},Default="Crosshair",Callback=function(v) C.KA_Mode=v end})
+    KA:AddSlider("KA_Pred",{Text="Prediction",Min=0,Max=0.5,Default=0.15,Rounding=3,Callback=function(v) C.KA_Pred=v end})
+
+    local MK = CTab:AddRightGroupbox("Murder Kill / Wallshot")
+    MK:AddToggle("MK_Enabled",{Text="Auto Murder Kill",Default=false,Callback=function(v) C.MK_Enabled=v end})
+    MK:AddSlider("MK_Interval",{Text="Interval",Min=0.05,Max=1,Default=0.15,Rounding=2,Callback=function(v) C.MK_Interval=v end})
+
+    local HB = CTab:AddLeftGroupbox("Hitbox")
+    HB:AddToggle("Hitbox_Enabled",{Text="Enable",Default=false,Callback=function(v) C.Hitbox_Enabled=v end})
+    HB:AddSlider("Hitbox_Size",{Text="Size",Min=3,Max=30,Default=5,Rounding=0,Callback=function(v) C.Hitbox_Size=v end})
+    HB:AddDropdown("Hitbox_Roles",{Values={"Murderer","Sheriff","Hero","Innocent"},Default={"Murderer","Sheriff","Hero"},Multi=true,Text="Roles",Callback=function(v)
+        local t={} if type(v)=="table" then for _,k in ipairs(v) do t[k]=true end end
+        C.Hitbox_M=t.Murderer==true C.Hitbox_S=t.Sheriff==true C.Hitbox_I=t.Innocent==true C.Hitbox_H=t.Hero==true
+    end})
+
+    local AD = CTab:AddRightGroupbox("Auto Dodge")
+    AD:AddToggle("ADK_Enabled",{Text="Dodge Knife",Default=false,Callback=function(v) C.ADK_Enabled=v end})
+    AD:AddSlider("ADK_Range",{Text="Range",Min=5,Max=50,Default=22,Rounding=1,Callback=function(v) C.ADK_Range=v end})
+    AD:AddToggle("AutoDodgeMurderer",{Text="Dodge Murderer",Default=false,Callback=function(v) C.AutoDodgeMurderer=v end})
+end)
+
+-- FLING
+pcall(function()
+    local FM = FTab:AddLeftGroupbox("Fling Actions")
+    FM:AddButton("Fling Murderer", function() local m=getMurderer() if m then _G.DoFling(m) end end)
+    FM:AddButton("Fling Sheriff", function() local s=getSheriff() if s then _G.DoFling(s) end end)
+    FM:AddButton("🛑 STOP", function() stopFling() end)
+    FM:AddToggle("Fling_AutoMurderer",{Text="Auto Murderer",Default=false,Callback=function(v) C.Fling_AutoMurderer=v end})
+    FM:AddToggle("Fling_AutoSheriff",{Text="Auto Sheriff",Default=false,Callback=function(v) C.Fling_AutoSheriff=v end})
+
+    local FP = FTab:AddRightGroupbox("Fling Params")
+    FP:AddDropdown("Fling_Mode",{Values={"PingPong","Jitter","Dash"},Default="PingPong",Callback=function(v) C.Fling_Mode=v end})
+    FP:AddSlider("Fling_Radius",{Text="Radius",Min=2,Max=15,Default=8,Rounding=1,Callback=function(v) C.Fling_Radius=v end})
+    FP:AddSlider("Fling_Speed",{Text="Speed",Min=1e5,Max=9e7,Default=9e7,Rounding=0,Callback=function(v) C.Fling_Speed=v end})
+    FP:AddSlider("Fling_JumpCount",{Text="Jumps/Tick",Min=1,Max=30,Default=7,Rounding=0,Callback=function(v) C.Fling_JumpCount=v end})
+    FP:AddSlider("Fling_SpeedJitterMin",{Text="Jitter Min",Min=0.5,Max=1.0,Default=0.80,Rounding=2,Callback=function(v) C.Fling_SpeedJitterMin=v end})
+    FP:AddSlider("Fling_SpeedJitterMax",{Text="Jitter Max",Min=1.0,Max=2.0,Default=1.20,Rounding=2,Callback=function(v) C.Fling_SpeedJitterMax=v end})
+    FP:AddSlider("Fling_Duration",{Text="Duration",Min=0.5,Max=15,Default=3,Rounding=1,Callback=function(v) C.Fling_Duration=v end})
+    FP:AddSlider("Fling_Cooldown",{Text="Cooldown",Min=0,Max=15,Default=3,Rounding=1,Callback=function(v) C.Fling_Cooldown=v end})
+    FP:AddToggle("Fling_Trail",{Text="Trail",Default=true,Callback=function(v) C.Fling_Trail=v end})
+end)
+
+-- KILL
+pcall(function()
+    local KB = KTab:AddLeftGroupbox("Kill Actions")
+    KB:AddButton("💀 KILL ALL", function() task.spawn(function() _G.killRole("All") end) end)
+    KB:AddButton("🎯 KILL SHERIFF", function() task.spawn(function() _G.killRole("Sheriff") end) end)
+    KB:AddButton("🎯 KILL INNOCENTS", function() task.spawn(function() _G.killRole("Innocent") end) end)
+    KB:AddButton("🎯 KILL MURDERER", function() task.spawn(function() _G.killRole("Murderer") end) end)
+
+    local KP = KTab:AddRightGroupbox("Params")
+    KP:AddInput("KillAll_Distance",{Text="Distance (1e30 = ∞)",Default="1e30",Placeholder="1e30",Callback=function(v)
+        local n = tonumber(v)
+        if n then C.KillAll_Distance = n end
+    end})
+    KP:AddDropdown("KillAll_Method",{Values={"Teleport","MyHitbox"},Default="Teleport",Callback=function(v) C.KillAll_Method=v end})
+    KP:AddSlider("KillAll_Delay",{Text="Delay",Min=0,Max=0.5,Default=0.05,Rounding=3,Callback=function(v) C.KillAll_Delay=v end})
+    KP:AddToggle("KillAll_Freeze",{Text="Freeze",Default=true,Callback=function(v) C.KillAll_Freeze=v end})
+    KP:AddToggle("KillAll_UseTouch",{Text="Use Touch",Default=true,Callback=function(v) C.KillAll_UseTouch=v end})
+    KP:AddToggle("KillAll_Restore",{Text="Restore",Default=false,Callback=function(v) C.KillAll_Restore=v end})
+end)
+
+-- MOVEMENT
+pcall(function()
+    local MV = MTab:AddLeftGroupbox("Speed / Jump")
+    MV:AddToggle("SpeedHack_Enabled",{Text="Speed Hack",Default=false,Callback=function(v) C.SpeedHack_Enabled=v end})
+    MV:AddSlider("SpeedHack_Value",{Text="WalkSpeed",Min=16,Max=500,Default=50,Rounding=0,Callback=function(v) C.SpeedHack_Value=v end})
+    MV:AddToggle("JumpPower_Enabled",{Text="Jump Power",Default=false,Callback=function(v) C.JumpPower_Enabled=v end})
+    MV:AddSlider("JumpPower_Value",{Text="JumpPower",Min=50,Max=500,Default=100,Rounding=0,Callback=function(v) C.JumpPower_Value=v end})
+    MV:AddToggle("InfiniteJump_Enabled",{Text="Infinite Jump",Default=false,Callback=function(v) C.InfiniteJump_Enabled=v end})
+
+    local SG = MTab:AddLeftGroupbox("Speed Glitch")
+    SG:AddToggle("SpeedGlitch_Enabled",{Text="Enable",Default=false,Callback=function(v) C.SpeedGlitch_Enabled=v end})
+    SG:AddSlider("SpeedGlitch_Speed",{Text="Speed",Min=20,Max=300,Default=60,Rounding=0,Callback=function(v) C.SpeedGlitch_Speed=v end})
+
+    local FL = MTab:AddRightGroupbox("Fly")
+    FL:AddToggle("Fly_Enabled",{Text="Enable",Default=false,Callback=function(v) C.Fly_Enabled=v end})
+    FL:AddSlider("Fly_Speed",{Text="Speed",Min=10,Max=500,Default=50,Rounding=0,Callback=function(v) C.Fly_Speed=v end})
+
+    local AV = MTab:AddRightGroupbox("Anti")
+    AV:AddToggle("AntiVoid",{Text="Anti-Void",Default=false,Callback=function(v) C.AntiVoid=v end})
+    AV:AddToggle("AntiStun",{Text="Anti-Stun",Default=false,Callback=function(v) C.AntiStun=v end})
+    AV:AddToggle("AntiFling",{Text="Anti-Fling",Default=false,Callback=function(v) C.AntiFling=v end})
+    AV:AddToggle("AntiSit",{Text="Anti-Sit",Default=false,Callback=function(v) C.AntiSit=v end})
+    AV:AddToggle("AntiKick",{Text="Anti-Kick",Default=false,Callback=function(v) C.AntiKick=v end})
+
+    local IV = MTab:AddLeftGroupbox("Invis / Noclip")
+    IV:AddToggle("InvisEnabled",{Text="Invisibility",Default=false,Callback=function(v) C.InvisEnabled=v end})
+    IV:AddToggle("NoclipEnabled",{Text="Noclip",Default=false,Callback=function(v) C.NoclipEnabled=v end})
+
+    local SB = MTab:AddRightGroupbox("Spinbot")
+    SB:AddToggle("SpinBot_Enabled",{Text="Enable",Default=false,Callback=function(v) C.SpinBot_Enabled=v end})
+    SB:AddSlider("SpinBot_Speed",{Text="Speed",Min=5,Max=300,Default=50,Rounding=0,Callback=function(v) C.SpinBot_Speed=v end})
+end)
+
+-- AUTO
+pcall(function()
+    local AG = ATab:AddLeftGroupbox("Auto Grab")
+    AG:AddToggle("AutoGrab_Enabled",{Text="Enable",Default=false,Callback=function(v) C.AutoGrab_Enabled=v end})
+    AG:AddSlider("AutoGrab_Interval",{Text="Interval (ms)",Min=0,Max=12000,Default=100,Rounding=0,Callback=function(v) C.AutoGrab_Interval=v end})
+
+    local AF = ATab:AddLeftGroupbox("Auto Farm Coins")
+    AF:AddToggle("AutoFarmCoins",{Text="Enable",Default=false,Callback=function(v) C.AutoFarmCoins=v end})
+    AF:AddSlider("AutoFarmSpeed",{Text="Speed",Min=5,Max=100,Default=35,Rounding=0,Callback=function(v) C.AutoFarmSpeed=v end})
+
+    local AE = ATab:AddRightGroupbox("Emote Spam / Chat Alerts")
+    AE:AddToggle("AutoEmoteSpam",{Text="Emote Spam",Default=false,Callback=function(v) C.AutoEmoteSpam=v end})
+    AE:AddToggle("RoleChatAlerts",{Text="Role Chat Alerts",Default=false,Callback=function(v) C.RoleChatAlerts=v end})
+end)
+
+-- MISC
+pcall(function()
+    local XB = XTab:AddLeftGroupbox("Misc Actions")
+    XB:AddButton("Server Hop", function() if _G.ServerHop then _G.ServerHop() end end)
+    XB:AddButton("Rejoin", function() if _G.Rejoin then _G.Rejoin() end end)
+    XB:AddToggle("FPS_Unlock",{Text="FPS Unlock (experimental)",Default=false,Callback=function(v) C.FPS_Unlock=v end})
+    XB:AddToggle("LowGraphics",{Text="Low Graphics Mode",Default=false,Callback=function(v) C.LowGraphics=v end})
+
+    local WB = XTab:AddRightGroupbox("Weapons")
+    WB:AddButton("Spawn Fake Knife", function() if _G.SpawnFake then _G.SpawnFake("knife") end end)
+    WB:AddButton("Spawn Fake Gun", function() if _G.SpawnFake then _G.SpawnFake("gun") end end)
+    WB:AddDropdown("W_SkinKnife",{Values={"Default","Red","Blue","Gold","Neon","Green","Purple"},Default="Default",Text="Knife Skin",Callback=function(v) C.W_SkinKnife=v end})
+    WB:AddDropdown("W_SkinGun",{Values={"Default","Red","Blue","Gold","Neon","Green","Purple"},Default="Default",Text="Gun Skin",Callback=function(v) C.W_SkinGun=v end})
+    WB:AddToggle("W_AutoCloneMurder",{Text="Auto Clone Murderer",Default=false,Callback=function(v) C.W_AutoCloneMurder=v end})
+    WB:AddToggle("W_AutoCloneSheriff",{Text="Auto Clone Sheriff",Default=false,Callback=function(v) C.W_AutoCloneSheriff=v end})
+end)
+
+-- SETTINGS
+pcall(function()
+    local SB = STab:AddLeftGroupbox("Settings")
+    SB:AddButton("❌ UNLOAD SCRIPT", function()
+        pcall(function() Library:Unload() end)
+    end)
+end)
+
+if ThemeManager and SaveManager then
+    pcall(function()
+        ThemeManager:SetLibrary(Library)
+        SaveManager:SetLibrary(Library)
+        SaveManager:IgnoreThemeSettings()
+        ThemeManager:SetFolder("CelestialUltimate")
+        SaveManager:SetFolder("CelestialUltimate")
+        SaveManager:BuildConfigSection(STab)
+        ThemeManager:ApplyToTab(STab)
+        SaveManager:LoadAutoloadConfig()
+    end)
+end
+
+Library:Notify({Title="Celestial Ultimate v32.0", Content="Модульная сборка загружена | F9 → логи", Time=5})
+log("=== Ultimate v32.0 LOADED — all 40 modules ===")
